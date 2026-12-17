@@ -7,7 +7,7 @@ description: "Workflow canvas (画布/工作流/预设/条件分支/回环/注�
 
 Visual DAG of DSH subagents, condition judges, and main-chat Lead gates.
 
-The sidebar tab's main flow is session tasks: pick a workspace, then sessions (archived hidden by default). A session task runs in a new session or queues in an existing/earlier task's session (the UI calls this “原会话中排队”); adding from a session defaults to a new session waiting for that session, while tasks are parallel (start now) or serial (wait for a session). The original workflow canvas remains behind an explicit Advanced canvas entry. Task content accepts pasted screenshots, dropped files, and file-picker attachments; they are sent with the task when it starts.
+The sidebar tab's main flow is session tasks: pick a workspace, then sessions (archived hidden by default). A session task runs in a new session or queues in an existing/earlier task's session (the UI calls this “原会话中排队”); adding from a session defaults to a new session waiting for that session, while tasks are parallel (start now) or serial (wait for a session or an earlier task). The serial wait target is a width-capped searchable combobox whose options show ids. A shortcut icon in the session header's right-side utilities opens the Workflow tab and anchors it to the current session. Waiting serial tasks are listed in the workspace session list and can be edited in place from a waiting row or task card. The original workflow canvas remains behind an explicit Advanced canvas entry. Task content accepts pasted screenshots, dropped files, and file-picker attachments; they are sent with the task when it starts.
 
 ## Node kinds & graph features
 

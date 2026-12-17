@@ -2,7 +2,7 @@
 
 中文 | [English](MECHANISM.md)
 
-本文说明 **DSH Workflow Canvas** 的底层实现机制：侧边栏画布（Client）如何与 DSH Host 双向同步、DAG 执行器如何按波次调度子代理与暂停交接、三种连线在运行时的真实差异，以及记忆冷恢复、失败降级和实时状态追踪的工作方式。
+本文说明 **DSH Workspace Tasks（工作区任务）** 的底层实现机制：工作区优先的会话任务主流程，以及保留为高级画布的原工作流画布；包括侧边栏（Client）如何与 DSH Host 双向同步、DAG 执行器如何按波次调度子代理与暂停交接、三种连线在运行时的真实差异，以及记忆冷恢复、失败降级和实时状态追踪的工作方式。
 
 ---
 
@@ -138,28 +138,34 @@ sequenceDiagram
 
 ---
 
-## 7. 工作区入口与会话任务调度（新增）
+## 7. 工作区入口与会话任务调度
 
 Workflow 标签的主流程按“会话”而不是“节点”组织。这里要刻意区分两个目的：会话任务管“在哪个会话里干、和别的任务并行还是串行”，原工作流画布管“Lead / 子代理 / 条件 / 回环组成的多代理图”。UI 入口复用，语义不混用。
 
 
-1. **入口**：工作区卡片墙 → 工作区会话列表（默认隐藏已归档）→ 点会话进入「会话任务」；会话行右侧的「画布」与任务面板里的「高级画布」进入原来的工作流画布。原画布的节点、执行器和 Lead 语义保持不变，只是不再是主界面。
+1. **入口**：工作区卡片墙 → 工作区会话列表（默认隐藏已归档）→ 点会话进入「会话任务」；会话行右侧的「画布」与任务面板里的「高级画布」进入原来的工作流画布。原画布的节点、执行器和 Lead 语义保持不变，只是不再是主界面。每个会话头部右侧工具位还有插件快捷入口，点击直接打开/聚焦 Workflow 并锚定当前会话。
 2. **任务数据**（localStorage `dsh-workflow-canvas:v1:session-jobs`）：
    - `sessionMode: new | inherit`（界面文案：`新会话` / `原会话中排队`）；排队目标可以是某个已有会话，也可以是前面某个任务（`inheritJobId`）。
-   - 新会话的 `relation`：`now`（并行）、`afterSession`（等某个会话结束）。原会话中排队的关系固定为串行。
+   - 新会话的 `relation`：`now`（并行）、`afterSession`（等某个会话结束）、`afterTask`（等某个任务结束；`afterTaskId` 指向前面某个任务，含仍在等待的任务）。原会话中排队的关系固定为串行。旧版的 `afterJob` 只保留读取与迁移，不再作为新建入口；编辑旧记录时会转成 `afterTask` 或 `afterSession`。
+   - 界面把等待对象放在「串行 · 等 [选择器] 结束后」这一行里；选择器是限宽的可搜索组合框，可按名称或 ID 过滤，选项显示 ID，同时列出会话和可用任务；默认选本会话。列表通过 `useDocumentPortal` 挂到文档层，避免被右侧栏裁切。选等待中的任务就是「串一个再串一个」，新任务会在前置任务启动且其会话空闲后才开始。
    - 默认值：从会话进入任务面板时是 `new` + `afterSession`（等当前会话结束）；工作区任务板是 `new` + `now`。
-   - `status: waiting | launching | launched | failed | cancelled`；每个任务有一个工作区内递增的序号 `seq`，供界面按 `#N` 引用。
+   - `status: waiting | launching | launched | done | failed | cancelled`；每个任务有一个工作区内递增的序号 `seq`，供界面按 `#N` 引用。启动中的任务在 `sessions.create` 返回后立即记下目标 `sessionId`，所以卡片在提示发送完成前就能「打开会话」。
+   - 任务发出提示时带上自己的 `requestId`，之后保留目标会话的事件窗口，按 `user/message.source.rpcId` 找到这条任务消息，再以它所在 `turn/end` 的原因结算：`completed` → `done`，`aborted` → `cancelled`，`error` / `blocked` / `max-tokens` / `interrupted` / `forked` → `failed`（带上具体原因）。同时保存 `promptSeq`、`turnNumber` 与 `endedAt`，刷新后可接着判断。没有 `requestId` 的旧 `launched` 记录在目标会话连续空闲 650ms 后补记为 `done`；会话已不存在则记为 `failed`。
+   - 任务建出的新会话不能只在 Host 上挂进工作区，还必须在左侧工作区列表里看得见。`wfRefreshWorkspaceView` 把会话放进客户端工作区快照后，插件再对它调用 `uiWorkspace.pinSession` 和 `unpinSession`：左侧栏可能处于手动排序，每个工作区默认只显示前 5 个非空会话，其余藏在「展开其余 N 个会话」后面；后台新建的会话原本会被追加到手动顺序末尾。固定在 DSH 里是那个会重写手动顺序、把会话排到最前并立刻触发侧栏重绘的公开操作；随后取消固定只去掉 Host 的固定标记，保留这个位置。全程不切换当前会话。
+   - 等待中的任务会出现在工作区**会话列表**的「等待中的任务」区（带等待标记），不提前创建 DSH 会话；点那一行或任务卡的等待卡片，输入区进入编辑态，保留任务 id/序号，可改内容、附件、会话来源与等待对象，保存后继续等待。依赖成环（如 A 等 B、B 等 A）会被拒绝。等待行和等待卡片还各提供「接在后面新建」与「在它的会话中排队」两个直接入口，分别预填 `afterTaskId` 和 `inheritJobId`，不用先去发现等待对象选择器；等待任务尚未创建会话，因此排队目标在它启动、拿到会话后才解析。
 3. **调度**：客户端定时扫描 `waiting` 任务。
    - 新会话 + 并行：立刻 `sessions.create({ workspaceId })` 并 `prompt(..., 'queue')`。
    - `inherit` 到已有会话：直接向该会话 `prompt(..., 'queue')`；会话正在跑时由 DSH 队列排在当前回合之后。
    - `inherit` 到前面任务：等前面任务的提示被接受并拿到会话 id 后，再向同一会话排队。
+   - 等任务：来源任务仍在等待、启动或运行（`launched`）时继续等；来源任务以 `done`、`failed` 或 `cancelled` 结束且有会话后，再按等会话的规则等它的会话空闲后启动。来源任务在启动前就失败或取消（没有会话）时，让依赖它的任务失败。
    - 等会话：轮询会话目录的 `running`；目标不运行并连续稳定 650ms 后启动。
-   - 任务被启动后只标记 `launched`；如果前置任务失败或取消，依赖它的等待任务会记为失败并提示。
+   - 任何新会话任务创建会话后都调用 `wfRefreshWorkspaceView`：用工作区路径解析现有工作区（幂等）并把最新 `sessionIds` 合并进客户端工作区快照，使新会话立即出现在所属工作区下。
+   - 「原会话中排队」接续前面任务时，来源任务处于 `launched` 或 `done` 且已有会话即可进入同一会话排队，不用等整个任务结束。
 4. **并发与持久化**：任务执行包在 `navigator.locks` 的独占锁 `dsh-wfc-job:<id>` 中；多个标签页通过 `storage` 事件同步任务列表，避免同一任务被重复启动。等待中的任务在刷新页面后会继续扫描；已经发进 DSH 队列的提示由 DSH 负责执行。
-5. **导航**：点击会话行会用 `uiWorkspace.openSession` 切到该会话，并在 sessionStorage 记下“打开会话任务 / 高级画布”的意图；新会话的 Workflow 标签挂载时消费该意图。目标会话挂载后重试 `sidebarRight.openTab('workflow')` 把标签带回前台。任务启动不会强制切换当前会话，目标会话可从任务卡片上的「打开会话」进入。
+5. **导航**：点击会话行会用 `uiWorkspace.openSession` 切到该会话，并在 sessionStorage 记下“打开会话任务 / 高级画布”的意图；新会话的 Workflow 标签挂载时消费该意图。目标会话挂载后重试 `sidebarRight.openTab('workflow')` 把标签带回前台。任务启动不会强制切换当前会话，目标会话可从任务卡片上的「打开会话」进入。会话列表里的等待任务行会把该工作区任务面板打开到对应任务的编辑态。会话头部的插件图标是开关：当前会话的右侧栏已展开且当前活动标签就是 Workflow 时，直接收起右侧栏（不写新的打开意图）；否则请求当前会话的 `board` 视图并调用 `sidebarRight.openTab('workflow')`；Workflow 标签已经挂载时由 `wfSubscribePanelIntent` 立即切换，尚未挂载时由新标签在挂载时消费 sessionStorage 意图。
 
-6. **附件**：任务输入框支持粘贴截图、拖放/选择文件。图片（DSH 支持的 png/jpeg/webp/gif）与普通文件在任务创建时写入浏览器 IndexedDB（`dsh-workflow-canvas` / `job-attachments`），localStorage 的任务记录只保存文件名、大小、类型和 id。任务真正启动、目标会话确定后，才调用 `ctx.fileUpload.uploadImage` / `upload` 为目标会话取得 receipt，再用 `{type:'file', receiptId}` 加文本组成 prompt；图片上传服务不可用时退回 `{type:'image', mediaType, data}`。任务启动、取消、失败或删除后会清理本地二进制。等待中的任务刷新后也能带着附件继续。附件只在启动时才绑定会话，所以保留了“新会话 / 等会话”的语义，不需要提前创建目标会话。
+6. **附件**：任务输入框支持粘贴截图、拖放/选择文件。图片（DSH 支持的 png/jpeg/webp/gif）与普通文件在任务创建时写入浏览器 IndexedDB（`dsh-workflow-canvas` / `job-attachments`），localStorage 的任务记录只保存文件名、大小、类型和 id。编辑等待任务时先把旧附件字节读回来，保存时替换元数据并删除被移除的附件。任务真正启动、目标会话确定后，才调用 `ctx.fileUpload.uploadImage` / `upload` 为目标会话取得 receipt，再用 `{type:'file', receiptId}` 加文本组成 prompt；图片上传服务不可用时退回 `{type:'image', mediaType, data}`。任务启动、取消、失败或删除后会清理本地二进制。等待中的任务刷新后也能带着附件继续。附件只在启动时才绑定会话，所以保留了“新会话 / 等会话”的语义，不需要提前创建目标会话。
 
 内置的 DSH 完整输入框绑定当前会话并发送即入该会话；会话任务要先保存、再决定目标与时机，所以这里复用的是它的附件上传和 prompt 附件语义，而不是嵌入整个 composer。
 
-限制：客户端调度器依赖 DSH 页面开着；“任务完成”按目标会话空闲判定，同一会话里排在别的回合之后的提示仍由 DSH 队列保证先后。已经进入 DSH 队列的提示，插件没有取消接口。
+限制：客户端调度器依赖 DSH 页面开着；“任务完成”按任务那条消息所在回合的 `turn/end` 判定，同一会话里排在别的回合之后的提示仍由 DSH 队列保证先后。已经进入 DSH 队列的提示，插件没有取消接口。

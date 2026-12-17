@@ -55,6 +55,10 @@ const IMAGE_ALLOWED_DIRS = ['docs/images/'];
 /** 图片扩展名 */
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif', '.bmp', '.ico']);
 
+/** 业务线测试用例 CSV 按约定使用中文业务线名（docs/verify/testcases/README.md）。 */
+const TESTCASE_CSV_DIR = 'docs/verify/testcases/business/';
+const isTestCaseCsv = (p) => p.startsWith(TESTCASE_CSV_DIR) && /\.csv$/i.test(p);
+
 /** 文件名里出现这些，就是"第二版 / 备份"命名（带分隔符与裸词两种形态都算）。 */
 const VERSION_SUFFIX = /([-_.](v\d+|new|old|final|final2|copy|bak|backup|orig|tmp|temp|draft|副本|备份|最终版?|新版|旧版))(\.[a-z0-9]+)?$/i;
 const VERSION_BARE = /^(v\d+|new|old|final|final2|copy|bak|backup|orig|draft|副本|备份|最终版?|新版|旧版)(\.[a-z0-9]+)?$/i;
@@ -226,7 +230,7 @@ function main() {
       VERSION_SUFFIX.test(base) ||
       VERSION_BARE.test(base) ||
       VERSION_BARE.test(stem) ||
-      /[\u4e00-\u9fa5]/.test(base) ||
+      (!isTestCaseCsv(p) && /[\u4e00-\u9fa5]/.test(base)) ||
       /\s/.test(base)
     ) {
       badNames.push(p);
@@ -246,7 +250,7 @@ function main() {
     problems.push(`图片放错位置：${p}\n     → 文档配图放 docs/images/；根级图标只允许 icon.svg。`);
   }
   for (const p of badNames) {
-    problems.push(`文件名不规范：${p}\n     → 英文小写 + 连字符，不用中文、不用空格、不许出现 v2/new/final/copy/副本 这类"第二版"命名；要改就改原文件。`);
+    problems.push(`文件名不规范：${p}\n     → 英文小写 + 连字符，不用中文、不用空格、不许出现 v2/new/final/copy/副本 这类"第二版"命名；docs/verify/testcases/business/ 下的 CSV 例外用中文业务线名。`);
   }
 
   if (problems.length === 0) {

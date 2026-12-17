@@ -1,11 +1,51 @@
-# Workflow canvas
+# DSH Workspace Tasks
+
+Workspace-first session tasks for DeepSeek Harness: send a task to a new or
+existing session, run it now or wait for another session to finish, and attach
+screenshots or files. The original node-graph canvas remains available as the
+**Advanced canvas**.
+
+## Session tasks
+
+- Open **Workflow** to start at the workspace card wall, then pick a workspace
+  and a session (archived sessions are hidden by default).
+- A shortcut icon in the session header's right-side utilities opens/focuses
+  Workflow and anchors the session-task panel to the current session; clicking
+  it again while Workflow is the active expanded tab collapses the sidebar.
+- A task chooses a session source (`New session` or `Queue in an existing
+  session`) and, for a new session, a relation (`Parallel · start now` or
+  `Serial · wait for [session/task] to finish`). The wait target sits inline in
+  that row as a width-capped searchable combobox; it accepts a session or an
+  earlier task and shows each option's id.
+- Task input accepts pasted screenshots (Ctrl/Cmd+V), dropped files, and the
+  **+ Attach** picker; attachment-only tasks are supported.
+- From a session, the default is a new session waiting for that session; the
+  workspace task board defaults to new session + parallel. Waiting tasks resume
+  after a reload and do not force-switch the current session.
+- A session created by a task belongs to that task's workspace; the workspace
+  view is refreshed as soon as the session is created. The plugin then moves
+  the new session to the front of the sidebar's manual order for that
+  workspace, so it is visible under the workspace even when the group already
+  has many sessions.
+- Waiting serial tasks appear in the workspace session list. Clicking such a
+  row or a waiting task card opens the composer in edit mode; saving updates
+  the task in place and it keeps waiting. Both the waiting row and the waiting
+  card also have **New task after it** and **Queue in its session** actions
+  that prefill the composer with the matching `afterTaskId` or `inheritJobId`.
+- Task status follows the real session turn: **waiting / starting / started /
+  done / failed / cancelled**. Each launched prompt carries its own request id;
+  when the turn that claimed that message ends, the card settles accordingly
+  (completed → done, aborted → cancelled, error or an incomplete stop →
+  failed with the reason). Reloads keep tracking the same task message.
+- Click a session row's **Canvas** button or **Advanced canvas** in the task
+  panel to open the original graph.
+
+## Advanced canvas
 
 A node-graph canvas for orchestrating DSH subagents, docked in the right
 sidebar. Draw a DAG (or load a starter template), enable it, and ask the agent
 to run it — subagent nodes are spawned for real, Lead nodes pause the run and
 are performed by the conversation itself.
-
-## Canvas
 
 - **Subagent node** (green top bar): spawns a child agent with its own
   `provider` / `model` / `reasoning effort` / capability scope (`standard` or

@@ -12,6 +12,20 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 - **Independent project**: the customized workspace-task work is now maintained as `dsh-workspace-tasks`, deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas). Thanks to the original author.
 - **Workspace session tasks** are the main flow; the original visual workflow canvas remains available as **Advanced canvas**, and existing legacy storage/tab identifiers are kept so saved tasks, attachments and preferences survive the rename.
+- **Docs & test cases**: business-line test-case CSVs now use Chinese names (the layout gate allows this exception), and the mechanism/detail docs describe the workspace-task main flow while keeping the advanced canvas and original-project credit.
+- **Session-task interactions**: the submit button now reads **Confirm**; the serial wait target is inline in the “Serial · wait for [dropdown] to finish” row and accepts this session or an earlier task; waiting serial tasks appear in the workspace session list, and clicking a waiting row or card edits content, attachments, session source and wait target in place while the task keeps waiting.
+- **Session-header shortcut**: a plugin icon now sits among the session header's right-side utilities; clicking it opens/focuses Workflow and anchors the session-task panel to the current session, skipping the expand-sidebar-and-find-the-tab step.
+- **Wait-target picker**: the serial wait target is now a width-capped searchable combobox with name/id filtering and id-bearing options; its listbox is not clipped by the right sidebar.
+- **Follow-up entry points for waiting tasks**: a waiting row and a waiting task card now offer **New task after it** and **Queue in its session** directly; one click prefills the composer to open a new session after the task finishes or to queue in the session it will create, without hunting for the wait-target picker.
+- **Session-header icon toggle**: when the right sidebar is expanded with Workflow active, clicking the plugin icon again collapses the sidebar; otherwise it still opens/focuses Workflow.
+
+### Fixed
+
+- **Radio selections bouncing back**: each visited Workflow tab stays mounted, so several task composers used to share the same radio `name`. The browser put the hidden composers and the visible one in one radio group, and a selection could be taken back moments later. Each composer instance now gets its own radio group name, and clicking anywhere on the option label selects it.
+- **Task status follows the real turn**: task cards no longer stay at “started”. The task prompt now carries a `requestId`; the plugin finds the turn that claimed that message and settles to **done** when it completes, **failed** with the reason on error, or **cancelled** when aborted. Tracking survives reloads, and older records settle to done once their session is idle. Serial successors now wait for the source task to end before waiting for its session to go idle.
+- **Task sessions visible in the left Workspace list**: after attaching a task-created session to its Workspace, the plugin moves it to the front of that Workspace's manual sidebar order. Previously the sidebar appended it at the end and, with many sessions in the group, hid it behind “show the rest” — so a serial task's newly created session could never be found under its Workspace.
+- **Open session while launching**: once the new session exists, its id is recorded immediately, so a launching task card offers **Open session** without waiting for the prompt to be accepted.
+- **New-session workspace membership**: after a new-session task attaches its session to the owning workspace, the plugin resolves that workspace once more and merges the latest `sessionIds` into the Client snapshot, so a session that can be opened can no longer appear to belong to no workspace.
 
 ## [1.8.0] - 2026-12-14
 

@@ -1,6 +1,6 @@
 # 贡献指南
 
-欢迎提交 PR 修 bug、加功能或补文档。本仓库是 DeepSeek Harness 的 workflow canvas 插件，改动同时涉及宿主侧与客户端。
+欢迎提交 PR 修 bug、加功能或补文档。本仓库是 DeepSeek Harness 的工作区会话任务插件，原可视工作流画布保留为高级画布，改动同时涉及宿主侧与客户端。
 
 ## 开始之前
 
