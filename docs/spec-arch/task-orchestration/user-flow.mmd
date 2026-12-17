@@ -1,0 +1,106 @@
+%% 任务串并行与会话来源 · 用户交互流转图（目标用法，纵向）
+%% 入口：工作区卡片瀑布流 → 工作区下的会话列表 → 在某会话 / 某工作区执行编排
+flowchart TB
+  subgraph ENTRY["入口：打开 Workflow 标签"]
+    A1["打开右侧 Workflow 标签"]
+    A2["第一眼：工作区卡片瀑布流<br/>工作区名 / 路径 / 会话数"]
+    A3["点击某一个工作区卡片"]
+    A4["该工作区下的会话列表<br/>默认不显示已归档"]
+    A5["切换会话范围<br/>未归档（默认）/ 全部会话 / 已归档"]
+    A6["点某一条会话"]
+  end
+
+  subgraph SCOPE["执行“那个期待”的两个入口"]
+    B1["在该工作区点『新建编排』"]
+    B2["新建或复用该工作区的空白会话"]
+    B3["进入承载编排的会话"]
+    B4["该会话的画布"]
+  end
+
+  subgraph CANVAS["画布里定义任务"]
+    C0["在聊天里说任务关系<br/>由 AI 生成或改任务图"]
+    C1["画任务卡与依赖线"]
+    C1b["为每张任务卡选会话来源<br/>新会话 / 承接某任务"]
+    C2["点 ▶ 运行"]
+  end
+
+  subgraph RUN["运行中"]
+    R1["任务状态：等依赖 / 运行中 / 完成 / 失败"]
+    R2["中间 Lead：在聊天里拍板"]
+    R3["叫停整轮或单个任务"]
+    R4["失败任务重试"]
+    R5["点开子会话看过程"]
+    R6["看结果与复盘"]
+    R7["返回工作区 / 会话列表"]
+  end
+
+  A1 --> A2
+  A2 --> A3
+  A3 --> A4
+  A4 -->|"切换范围"| A5
+  A5 --> A6
+  A5 --> B1
+  A4 --> A6
+  A4 --> B1
+  A6 -->|"打开该会话"| B4
+  B1 --> B2 --> B3 --> B4
+  B4 --> C0
+  B4 --> C1
+  C0 -->|"AI 生成或修改"| C1
+  C1 --> C1b --> C2
+  C2 --> R1
+  R1 -->|"跑到中间 Lead"| R2
+  R2 -->|"拍板后续跑"| R1
+  R1 -->|"用户主动叫停"| R3 --> R6
+  R1 -->|"有任务失败"| R4
+  R4 -->|"重跑失败/已终止"| R1
+  R1 -->|"点状态胶囊"| R5
+  R1 -->|"全部完成"| R6
+  R6 --> R7
+  R7 -->|"回到会话列表"| A4
+  R7 -->|"回到工作区"| A2
+
+%% @note A1 "用户打开右侧 Workflow 标签，插件的第一个画面不是某个会话的画布"
+%% @note A2 "第一眼看到 DSH 的工作区，以卡片瀑布流排列；卡片至少能区分工作区名与路径"
+%% @note A3 "点击某个工作区卡片，进入这个工作区"
+%% @note A4 "看到这个工作区下的所有用户会话，默认把已归档的藏起来"
+%% @note A5 "在未归档、全部会话、已归档之间切换；默认停在未归档"
+%% @note A6 "点某一条会话，打开它，进入该会话的任务编排"
+%% @note B1 "不挑具体会话，直接在这个工作区下开始一次编排"
+%% @note B2 "目标：在该工作区新建一个会话，或复用该工作区已有的空白会话来承载编排"
+%% @note B3 "拿到承载编排的那个会话"
+%% @note B4 "该会话的画布：任务卡、依赖线、会话来源都在这里"
+%% @note C0 "用户也可以在主对话里用一句话说任务关系，由 AI 生成或修改画布"
+%% @note C1 "在画布上写任务卡、连依赖线：有线就有先后，没线就并行"
+%% @note C1b "目标能力：每张任务卡显式选会话来源，默认新会话，显式选择才承接某个任务的会话"
+%% @note C2 "启用画布并点运行，把总目标交给主对话，由执行器按依赖调度"
+%% @note R1 "随时看到每个任务处在等依赖、运行中、完成还是失败"
+%% @note R2 "任务落到主对话（Lead）时流程暂停，用户在聊天里给结论后续跑"
+%% @note R3 "用户可一键终止整轮，也可只终止某个卡住的任务"
+%% @note R4 "失败任务可单独重跑，已完成的任务不重跑"
+%% @note R5 "点状态胶囊在新窗格打开该任务的子会话，看真实过程"
+%% @note R6 "全部结束或在用户叫停后读结果与复盘"
+%% @note R7 "面包屑/返回：退回工作区的会话列表，或回到工作区瀑布流"
+
+%% ===== 实现细节（@bind）：真实绑定指向现有代码；未实现的目标能力用 none 标明 =====
+%% @bind A1 none="纯界面元素：右侧栏标签的打开动作，当前插件没有工作区首页"
+%% @bind A2 none="当前代码暂未实现细节：插件目前第一屏是当前会话的画布，没有工作区卡片瀑布流；目标数据来自 DSH 工作区投影"
+%% @bind A3 none="当前代码暂未实现细节：工作区卡片点击与下钻视图未实现"
+%% @bind A4 none="当前代码暂未实现细节：没有按工作区聚合的会话列表，也没有默认隐藏归档"
+%% @bind A5 none="当前代码暂未实现细节：未归档 / 全部会话 / 已归档筛选未实现；归档集合应由 DSH 工作区投影提供"
+%% @bind A6 none="当前代码暂未实现细节：插件内的会话行点击未实现；目标用 DSH 导航打开该会话"
+%% @bind B1 none="当前代码暂未实现细节：没有“在该工作区新建编排”的入口"
+%% @bind B2 none="当前代码暂未实现细节：目标在该工作区新建或复用空白会话承载编排"
+%% @bind B3 none="当前代码暂未实现细节：入口先得到承载编排的会话，再把画布挂上去"
+%% @bind B4 table="画布文档 .dsh/canvas/<sid>.json" stack="React 侧栏画布" func="buildPlan @ src/client/10-plan.js:3"
+%% @bind C0 table="画布文档 .dsh/canvas/<sid>.json" stack="Cordis 工具 + 侧栏画布" func="registerCanvasTools @ lib/tools.js:51"
+%% @bind C1 table="画布文档 .dsh/canvas/<sid>.json" stack="React 侧栏画布" func="buildPlan @ src/client/10-plan.js:3"
+%% @bind C1b none="当前代码暂未实现细节：卡片没有“会话来源”字段；现在靠灰色连线=新会话、紫色 session-ref 连线=续接上游子会话、记忆开关=重跑复用本节点旧会话"
+%% @bind C2 table="localStorage + .dsh/canvas/<sid>.json" stack="React 侧栏画布" func="runFromEntry @ src/client/20-workflow-canvas.js:590"
+%% @bind R1 table=".run.json 运行快照" stack="React 侧栏画布" func="deriveLeadStatuses @ src/client/06-run-state.js:149"
+%% @bind R2 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind R3 table="localStorage + .run.json" stack="React 侧栏画布" func="stopWorkflow @ src/client/20-workflow-canvas.js:658"
+%% @bind R4 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind R5 table=".run.json 运行快照" stack="DSH 右侧栏资源窗格" func="openRun @ src/client/20-workflow-canvas.js:1288"
+%% @bind R6 table=".run.json 运行快照" stack="本地统计（零 Token）" func="buildRunSummarySnapshot @ lib/telemetry.js:137"
+%% @bind R7 none="纯界面元素：目标新增的返回/面包屑导航，当前没有"

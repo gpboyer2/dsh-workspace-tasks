@@ -1,0 +1,300 @@
+# 反推证据包
+
+- 代码根：`/Users/peng/Desktop/Project/dsh-workflow-canvas`
+- 生成时间：2026-12-17T03:09:45.901Z
+- 扫描：37 个文件 / 1712 KB / 跳过超限 0
+- 语言分布：.js:27，.mjs:10
+
+## 1. 入口与部署
+- `index.js` — package.json main
+- `node scripts/build-client.mjs` — npm run build
+- `node --test` — npm run test
+- `index.js` — 常见入口/部署文件
+
+## 2. 接口/路由（0）
+- 未识别到
+
+## 3. 状态枚举（0）
+- 未识别到显式枚举
+
+## 4. 状态字面量（按出现次数）
+- `done` ×74（首现 client.js:2231）
+- `running` ×41（首现 client.js:1942）
+- `pending` ×32（首现 client.js:2230）
+- `need-lead` ×25（首现 client.js:2037）
+- `halted` ×19（首现 client.js:4754）
+- `idle` ×16（首现 client.js:2218）
+- `string` ×13（首现 client.js:2050）
+- `waiting` ×11（首现 client.js:1955）
+- `failed` ×11（首现 client.js:2318）
+- `reused` ×7（首现 client.js:2317）
+- `disabled` ×6（首现 client.js:1922）
+- `unknown` ×6（首现 client.js:2335）
+- `stopped` ×5（首现 client.js:7755）
+- `delivered` ×5（首现 test/client.test.mjs:1167）
+- `ready` ×4（首现 client.js:1974）
+- `pruned` ×4（首现 client.js:2319）
+- `empty` ×3（首现 client.js:2318）
+- `aborted` ×3（首现 lib/delivery.js:51）
+- `cancelled` ×3（首现 lib/executor.js:205）
+- `delivering` ×2（首现 client.js:1932）
+- `incomplete` ×2（首现 lib/delivery.js:61）
+- `completed` ×2（首现 test/executor.test.mjs:1416）
+- `legacy` ×1（首现 test/client.test.mjs:2072）
+
+## 5. 状态迁移写入点（6）
+- `client.js:4028` this.state = { error: null }
+- `client.js:4869` setStatus(msg)
+- `client.js:4871` setStatus('')
+- `src/client/20-workflow-canvas.js:9` this.state = { error: null }
+- `src/client/20-workflow-canvas.js:850` setStatus(msg)
+- `src/client/20-workflow-canvas.js:852` setStatus('')
+
+## 6. 关键注释（200）
+- `client.js:40` and `inert = true` on frame 0 across ALL 3 hidden states (tab switch, session switch, collapsed sidebar).
+- `client.js:41` - Trusting `dockHost` directly avoids `checkVisibility()`'s 0.3s CSS slide-transition lag on collapse.
+- `client.js:186` * Fallback effort ids when the model catalog carries no reasoning metadata. */
+- `client.js:799` 2) Fallback: DOM `<html lang="...">` synced by DSH locale plugin.
+- `client.js:807` 3) Fallback: browser/Electron `navigator.language`.
+- `client.js:862` stay readable in both light and dark themes (never hardcode a dark hex fallback).
+- `client.js:1870` ---- src/client/06-run-state.js ----
+- `client.js:1871` === SECTION: run-state-ui — socket helpers, run/stop button state, Lead statuses, loop progress ===
+- `client.js:1917` * Compute the Entry Lead "▶ Run" button state, label, disabled flag, and tooltip. */
+- `client.js:1983` * Compute unified Stop button state across idle, running & waitingLead modes. */
+- `client.js:2015` Derive Lead node ready/done sets cleanly, respecting authoritative `runState.status`
+- `client.js:2016` (`halted` / `done` / `idle` / `need-lead`) so a stopped or completed workflow can never
+- `client.js:2017` falsely re-enter "Awaiting Lead" from historical subagent statuses.
+- `client.js:2073` If the backend reported a terminal or explicit paused runState, treat it as authoritative
+- `client.js:2074` instead of guessing ready Leads from historical child statuses.
+- `client.js:2215` Supports both v1.6 `runState.summary` and older `.run.json` files without `summary`.
+- `client.js:2272` Graceful fallback for older `.run.json` payloads written before `summary` existed.
+- `client.js:2406` *' + (en ? 'Status' : '状态') + '**: ' + statusLabel(view.status)
+- `client.js:2590` lead step", so migrate the kind instead of dropping the user's graph.
+- `client.js:2875` * Control points of one link, in canvas coordinates. Supports horizontal (lr) and vertical (tb) flow. */
+- `client.js:3801` Apply one incremental pan step on top of the latest live `curView` so concurrent
+- `client.js:3997` Retry once after evicting older sessions in case QuotaExceededError triggered.
+- `client.js:4019` ---- src/client/20-workflow-canvas.js ----
+- `client.js:4049` e5534b', whiteSpace: 'pre-wrap', overflow: 'auto', height: '100%',
+- `client.js:4074` === SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===
+- `client.js:4258` 3-state cycle: Auto (follow DSH) -> zh -> en -> Auto
+- `client.js:4394` A disabled canvas shows no run status at all.
+- `client.js:4487` Fallback for older hosts or sessions not yet registered in `modelDirectories`.
+- `client.js:4541` === SECTION: wc-host-sync — publish/sync to host, turn-start sync, live node status ===
+- `client.js:4788` controller (preventing fallback/transient retries) without touching siblings.
+- `client.js:4839` While paused at a Lead step (`need-lead`), syncing dirty edits is safe:
+- `client.js:4935` Keep 'running' sticky across catalog entries so prior retry rounds never mask an active child.
+- `client.js:4960` Live node status & child session links for subagent nodes only: the
+- `client.js:4961` catalog lists children by `label#nodeId`. Lead steps run inside the
+- `client.js:5030` * Synchronously update `viewRef` and schedule React render so rapid events never read stale state. */
+- `client.js:5039` focus-induced scroll on the hidden-overflow canvas so coordinates never drift.
+- `client.js:6708` whose final mousemove was just flushed synchronously never reads stale React state.
+- `client.js:6828` flip enabled state in place without pushing an undo entry or wiping node run badges.
+- `client.js:6886` respecting the active horizontal (lr) or vertical (tb) flow direction.
+- `client.js:6916` optional fields that were deleted by `canvas_patch` while keeping visual state.
+- `client.js:7209` Keep authoritative `status: 'idle'` in `runState` (never erase to `null`),
+- `client.js:7210` and stale historical subagent badges when transitioning out of an active/paused run.
+- `client.js:7223` run state file absent or not readable yet */ }
+- `client.js:7252` sidebar wakes polling on frame 0 instead of waiting for CSS slide transition.
+- `client.js:7400` levels must come from that route rather than a generic fallback list.
+- `client.js:7695` === SECTION: wc-derived-state — classification cache, lead/run status derivation, timing ===
+- `client.js:7697` refreshes on node edits while pan/zoom and status polls reuse both caches.
+- `client.js:7732` Lead nodes are never spawned, so their status is derived via `deriveLeadStatuses`,
+- `client.js:7733` honoring authoritative backend `runState.status` (`halted` / `done` / `need-lead`).
+- `client.js:7815` Client-side fallback wall-clock tracking in case an older backend `.run.json` omits `summary.startedAt`.
+- `client.js:7816` Never synthesize startedAt from `runState.at` (which is the write/finish timestamp of `.run.json`).
+- `client.js:7914` Arrowhead on loop entry point so the retry direction is unmistakable
+- `client.js:8821` d29922' } }, t('runSummaryFallback')),
+- `client.js:9753` `running` settles to its published summary status instead of showing a
+- `client.js:9941` run statuses must not replace the original yellow badge.
+- `client.js:10419` Keep the tab (and its canvas state) alive while the pane is closed.
+- `index.js:2` Host half of the workflow-canvas bundle.
+- `index.js:6` - the `canvas_workflow` tool runs the DAG in parallel waves. Subagent nodes
+- `index.js:13` - `fallbackModel` retries a failed node once on another model;
+- `index.js:126` Workflow canvas\n\nThe bundled guide could not be read from this installation.';
+
+## 7. 测试用例（158）
+- `test/client.test.mjs:10` wouldCycle blocks cycles and edges pointing into entry Lead
+- `test/client.test.mjs:23` soloLeadNodeIds skips blank-role solo chained Leads while keeping role-bearing or subagent-fed Leads active
+- `test/client.test.mjs:64` layoutGraph lays out DAG columns cleanly without overlapping nodes
+- `test/client.test.mjs:87` builtinTemplates returns valid acyclic templates and buildPlan accepts blank task
+- `test/client.test.mjs:110` deadEndNodeIds warns on unlinked agents before/beside a Lead, but not on terminal agents after a Lead
+- `test/client.test.mjs:142` no-outgoing warnings survive sequential cuts without disabling legal terminal agents
+- `test/client.test.mjs:163` inactive Leads block descendants but independent paths and role-bearing Lead stages remain valid
+- `test/client.test.mjs:182` inactive border stays dashed over selection, warning and historical run borders
+- `test/client.test.mjs:193` rendered warning and inactive cards agree in zh/en, lr/tb, enabled and disabled canvases
+- `test/client.test.mjs:233` entry -> agent -> agent always renders the original yellow no-outgoing badge and dashed terminal border
+- `test/client.test.mjs:278` terminal and skipped no-outgoing nodes use identical yellow badges, not two status styles
+- `test/client.test.mjs:300` buildPlan rejects raw forward cycles before inactive-node filtering
+- `test/client.test.mjs:308` buildPlan reports loops broken only by inactive Lead barriers, never silently drops them
+- `test/client.test.mjs:316` classification cache ignores geometry but invalidates roles, kinds, endpoints and loops
+- `test/client.test.mjs:327` Lead ancestry bitsets support many Leads, preserve terminals and prune long chains
+- `test/client.test.mjs:341` optimized Lead ancestry matches independent full ancestor walks on seeded DAGs
+- `test/client.test.mjs:371` yellow warnings retain pruned runtime state and never claim a skipped node will execute
+- `test/client.test.mjs:391` buildPlan rejects overlapping/non-condition loops, dead loop islands peel cleanly, and null/duplicate nodes never crash
+- `test/client.test.mjs:461` findNearestInputSnap magnetically captures nearby input sockets in lr/tb and ignores self or entry Lead
+- `test/client.test.mjs:488` nextEffectLevel cycles minimal -> standard -> vivid -> minimal
+- `test/client.test.mjs:494` nextMaxParallel cycles 1 -> 2 -> 4 -> 6 -> 8 -> 1 and buildPlan carries maxParallel
+- `test/client.test.mjs:508` zoomAroundPoint keeps the content point under cursor pinned across rapid ticks
+- `test/client.test.mjs:534` scrubZoom scales smoothly right/left around viewport center and stays clamped
+- `test/client.test.mjs:551` vivid edge glow does not use an objectBoundingBox SVG filter (which clips horizontal edges to 0px)
+- `test/client.test.mjs:563` condition template, switch/case branches, edgeCurve geometry, and buildPlan preserve kind and branches
+- `test/client.test.mjs:623` dropdownAlign flips to left-anchored when trigger wraps to the left edge of the pane
+- `test/client.test.mjs:631` compatibleTargetsForWire allows Lead -> Lead stage chains as well as Subagent/Condition targets
+- `test/client.test.mjs:642` conditionVerdictSummary formats matched, unmatched, and failed verdicts in zh/en
+- `test/client.test.mjs:658` entryRunButtonState covers ready, disabled (off/empty), running, and waitingLead states
+- `test/client.test.mjs:693` popup surfaces do not hardcode dark hex fallbacks and explicitly inherit theme foreground color
+- `test/client.test.mjs:701` vertical (tb) layout stacks layers top-to-bottom and connects bottom-to-top curves
+- `test/client.test.mjs:741` buildPlan normalizes and serializes global and per-node refs
+- `test/client.test.mjs:755` clampMenuPos keeps context menus inside canvas bounds and flips near right/bottom edges
+- `test/client.test.mjs:767` cloneSelection duplicates selected nodes together with internal edges (including type & branch)
+- `test/client.test.mjs:796` configurable shortcuts default duplicate to Shift+D, match KeyboardEvents, and clear conflicts
+- `test/client.test.mjs:821` nextSelectionOnNodeClick supports Shift/Ctrl additive toggle and normal single-click
+- `test/client.test.mjs:839` controlled loop helpers: membership, validation, multi-select analysis, bypass arc, buildPlan & cloneSelection
+- `test/client.test.mjs:935` applyPanStep + zoomAroundPoint compose cleanly without viewport snap-back (#10)
+- `test/client.test.mjs:963` default direction persistence (#9) and preset change event dispatch (#12)
+- `test/client.test.mjs:996` stopButtonState & deriveLeadStatuses unlock waitingLead cleanly on halted (#11 & #13)
+- `test/client.test.mjs:1052` analyzeLoopSelection rejects full-graph overlap & layoutGraph(lr) spaces tall condition nodes without overlap
+- `test/client.test.mjs:1096` formatDurationMs, buildRunSummaryView & formatRunSummaryMarkdown cover v1.6 summary and legacy .run.json
+- `test/client.test.mjs:1234` pruneSessionStorage evicts oldest session canvas docs while preserving reserved settings keys and keepKey
+- `test/client.test.mjs:1276` isDockElementHidden detects collapsed DSH right sidebar (aria-hidden/inert even when offsetParent !== null)
+- `test/client.test.mjs:1310` client hardening: null/blank defaults, Windows reserved id sanitizer, multi-object clipboard extraction, and legacy summary runs/reason
+- `test/client.test.mjs:1356` comment box helpers: normalizeCommentsUI, geometric membership, layout refit, header zoom scale & WorkflowCanvas render (#15)
+- `test/client.test.mjs:1504` loopProgressDisplay & WorkflowCanvas unify round/retry/exhausted progress across pill, badge & summary (#17)
+- `test/client.test.mjs:1676` interaction matrix (UI): comment frame wrapping loop & condition nodes survives lr <-> tb auto-layout refit and plan serialization
+- `test/client.test.mjs:1715` authoritative idle runState never re-locks deriveLeadStatuses or entryRunButtonState into Awaiting Lead
+- `test/client.test.mjs:1766` loadLang auto-detects DSH locale service, falls back to zh/en mapping, and respects manual localStorage override
+- `test/client.test.mjs:1872` user-stopped nodes display Stopped (not Failed) and condition cards omit redundant green verdict chip when matched
+- `test/client.test.mjs:1939` stale stoppedByUserIds from Run #1 never masks Run #2 running node, stopped condition returns null verdict, and EN markdown uses Stopped
+- `test/client.test.mjs:2002` deriveLeadStatuses maps terminal-Lead delivery states
+- `test/client.test.mjs:2042` entryRunButtonState waits for the reply while a terminal-Lead delivery is pending
+- `test/client.test.mjs:2057` terminal-Lead delivery renders 交付中 without any stop control, then settles by outcome
+- `test/client.test.mjs:2110` a terminal run settles stale running node status and hides its stop control
+- `test/client.test.mjs:2148` an unset node model renders the default (same as main chat) label
+- `test/client.test.mjs:2186` default-model nodes take reasoning levels from the main chat model
+- `test/client.test.mjs:2231` DeepSeek default-model nodes hide the off reasoning level like the main chat
+- `test/client.test.mjs:2281` explicit models show their declared default reasoning effort instead of a generic default
+- `test/client.test.mjs:2327` node model menu mirrors DSH provider labels, casing and ordering
+- `test/client.test.mjs:2342` provider headers re-localize on locale switch without refetching the model catalog
+- `test/client.test.mjs:2389` a selected comment box renders the same selection highlight style as nodes
+- `test/delivery.test.mjs:59` classifyTurnEnd maps turn reasons to delivery states
+- `test/delivery.test.mjs:71` finalizeDelivery writes delivered for a completed turn with text
+- `test/delivery.test.mjs:86` finalizeDelivery extends the Run Summary total and terminal Lead duration by the delivery wait
+- `test/delivery.test.mjs:115` concurrent finalizers extend the summary only once
+- `test/delivery.test.mjs:145` a stale pending marker is cleared without double-extending an already-final summary
+- `test/delivery.test.mjs:173` adoptPendingDelivery keeps the pending map LRU-bounded
+- `test/delivery.test.mjs:187` patchRunState refuses to write into a newer run
+- `test/delivery.test.mjs:208` finalizeDelivery records aborted, failed, incomplete and empty outcomes
+- `test/delivery.test.mjs:228` finalizeDelivery marks unknown when no turn/end is visible
+- `test/delivery.test.mjs:241` recovery leaves an open turn pending instead of guessing unknown
+- `test/delivery.test.mjs:257` recovery settles an open turn once the root Agent is known idle
+- `test/delivery.test.mjs:273` finalizeDelivery keeps the pending marker when .run.json cannot be patched
+- `test/delivery.test.mjs:285` a failed .run.json patch retries once and settles the delivery
+- `test/delivery.test.mjs:306` recoverDeliveries finalizes a pending delivery from the persisted log after restart
+- `test/delivery.test.mjs:326` recoverDeliveries extends the summary using the persisted turn/end time, not recovery time
+- `test/delivery.test.mjs:359` recoverDeliveries leaves a still-running root Agent pending
+- `test/delivery.test.mjs:375` recoverPendingDeliveryForSession adopts a pending marker from .run.json after restart
+
+## 8. 功能线索（按路由首段 / 测试名归组）
+- **executePlan** ×9
+  - `executePlan supports task override and reset across paused Lead runs @ test/executor.test.mjs:201`
+  - `executePlan starts newly unblocked children immediately without waiting for slow siblings @ test/executor.test.mjs:339`
+  - `executePlan stops immediately on AbortSignal without launching downstream nodes @ test/executor.test.mjs:463`
+  - `executePlan flags subagents that return empty prose without structured output @ test/executor.test.mjs:538`
+- **interaction** ×5
+  - `interaction matrix (UI): comment frame wrapping loop & condition nodes survives lr <-> tb auto-layout refit and plan serialization @ test/client.test.mjs:1676`
+  - `interaction matrix: in-flight condition cancel -> retryFailed leaves zero partial verdict and reuses upstream @ test/loops.test.mjs:567`
+  - `interaction matrix: Run 1 late cancellation cleanup never clobbers Run 2 ownership or .run.json @ test/loops.test.mjs:648`
+  - `interaction matrix: pinned memoryChildId x loop retry reuses warm session when healthy, starts fresh when Round 1 crashes @ test/loops.test.mjs:720`
+- **finalizeDelive** ×5
+  - `finalizeDelivery writes delivered for a completed turn with text @ test/delivery.test.mjs:71`
+  - `finalizeDelivery extends the Run Summary total and terminal Lead duration by the delivery wait @ test/delivery.test.mjs:86`
+  - `finalizeDelivery records aborted, failed, incomplete and empty outcomes @ test/delivery.test.mjs:208`
+  - `finalizeDelivery marks unknown when no turn/end is visible @ test/delivery.test.mjs:228`
+- **loop** ×5
+  - `loop exhaustion stops at maxIterations, drops crashed warm session, and hands off history to Lead @ test/loops.test.mjs:80`
+  - `loop targeting a Lead passes loopFeedback via need-lead and crossing loops are rejected @ test/loops.test.mjs:136`
+  - `loop retry un-prunes outside branch pruned by an inner condition on round 1 @ test/loops.test.mjs:236`
+  - `loop retry un-prune BFS skips outside blockedEdges and never wakes rejected outside branch @ test/loops.test.mjs:305`
+- **buildPlan** ×4
+  - `buildPlan rejects raw forward cycles before inactive-node filtering @ test/client.test.mjs:300`
+  - `buildPlan reports loops broken only by inactive Lead barriers, never silently drops them @ test/client.test.mjs:308`
+  - `buildPlan rejects overlapping/non-condition loops, dead loop islands peel cleanly, and null/duplicate nodes never crash @ test/client.test.mjs:391`
+  - `buildPlan normalizes and serializes global and per-node refs @ test/client.test.mjs:741`
+- **condition** ×4
+  - `condition template, switch/case branches, edgeCurve geometry, and buildPlan preserve kind and branches @ test/client.test.mjs:563`
+  - `condition node routes true/false branches, prunes unchosen path, and converges cleanly into Lead @ test/executor.test.mjs:976`
+  - `condition node handles multiMatch parallel branches and zero-match full skip cleanly @ test/executor.test.mjs:1197`
+  - `condition node auto-retries without outputSchema on provider error and exposes real error without misleading fallback wording @ test/executor.test.mjs:1623`
+- **briefFor** ×4
+  - `briefFor injects the task into a first-layer node, not a phantom Lead @ test/executor.test.mjs:28`
+  - `briefFor passes upstream results downstream @ test/executor.test.mjs:40`
+  - `briefFor forbids process monologue and requires incomplete delivery marker @ test/executor.test.mjs:453`
+  - `briefFor, normalizeCanvas, and applyPatch inject and preserve global and per-node refs @ test/executor.test.mjs:1516`
+- **inactive** ×3
+  - `inactive Leads block descendants but independent paths and role-bearing Lead stages remain valid @ test/client.test.mjs:163`
+  - `inactive border stays dashed over selection, warning and historical run borders @ test/client.test.mjs:182`
+  - `inactive Lead descendants never spawn, alternative paths and role-bearing gates still execute @ test/executor.test.mjs:696`
+- **terminal** ×3
+  - `terminal and skipped no-outgoing nodes use identical yellow badges, not two status styles @ test/client.test.mjs:278`
+  - `terminal Lead finishes directly with status done and finalLead without redundant callback @ test/executor.test.mjs:578`
+  - `terminal Lead publishes a pending delivery pinned to the root turn @ test/executor.test.mjs:1466`
+- **recoverDeliver** ×3
+  - `recoverDeliveries finalizes a pending delivery from the persisted log after restart @ test/delivery.test.mjs:306`
+  - `recoverDeliveries extends the summary using the persisted turn/end time, not recovery time @ test/delivery.test.mjs:326`
+  - `recoverDeliveries leaves a still-running root Agent pending @ test/delivery.test.mjs:359`
+- **recoverPending** ×3
+  - `recoverPendingDeliveryForSession adopts a pending marker from .run.json after restart @ test/delivery.test.mjs:375`
+  - `recoverPendingDeliveryForSession keeps the marker while the root turn still runs @ test/delivery.test.mjs:398`
+  - `recoverPendingDeliveryForSession never downgrades a newer in-memory marker @ test/delivery.test.mjs:418`
+- **normalizeCanva** ×3
+  - `normalizeCanvas adds an entry Lead and a stripped plan keeps it out @ test/executor.test.mjs:17`
+  - `normalizeCanvas promotes hand-authored root Lead and auto-wires missing lead edges @ test/executor.test.mjs:384`
+  - `normalizeCanvas deduplicates duplicate node ids so DAG stays valid @ test/executor.test.mjs:524`
+- **Lead** ×2
+  - `Lead ancestry bitsets support many Leads, preserve terminals and prune long chains @ test/client.test.mjs:327`
+  - `Lead -> Lead stage chains execute with zero subagents and pass leadResult downstream @ test/executor.test.mjs:1554`
+- **entryRunButton** ×2
+  - `entryRunButtonState covers ready, disabled (off/empty), running, and waitingLead states @ test/client.test.mjs:658`
+  - `entryRunButtonState waits for the reply while a terminal-Lead delivery is pending @ test/client.test.mjs:2042`
+- **controlled** ×2
+  - `controlled loop helpers: membership, validation, multi-select analysis, bypass arc, buildPlan & cloneSelection @ test/client.test.mjs:839`
+  - `controlled loop retries with feedback & warm session reuse, isolates bypass nodes, and exits on pass @ test/loops.test.mjs:8`
+- **recovery** ×2
+  - `recovery leaves an open turn pending instead of guessing unknown @ test/delivery.test.mjs:241`
+  - `recovery settles an open turn once the root Agent is known idle @ test/delivery.test.mjs:257`
+- **applyPatch** ×2
+  - `applyPatch allows wiring new branches from entry Lead and reports removed edges @ test/executor.test.mjs:126`
+  - `applyPatch clears structured flag when structured edge is removed and updates task @ test/executor.test.mjs:502`
+- **structured** ×2
+  - `structured edge automatically requests outputSchema even when node.structured is omitted @ test/executor.test.mjs:157`
+  - `structured standard node 1-shot JSON rescue, noSchema guard on writable/max-tokens, and session-ref single-run cold fallback @ test/executor.test.mjs:2018`
+- **failed** ×2
+  - `failed subagent is reported in failed list and warns downstream prompt @ test/executor.test.mjs:292`
+  - `failed condition node never guesses a branch, hands off to nearest Lead or halts, and recovers via retryFailed @ test/executor.test.mjs:1305`
+- **retryFailed** ×2
+  - `retryFailed and fromNodes reuse succeeded nodes and re-run only failed/target nodes plus downstream @ test/executor.test.mjs:894`
+  - `retryFailed inherits overridden effectiveTask, isolates cache on explicit task change, and propagates global constraints to downstream nodes @ test/executor.test.mjs:2253`
+- **stopping** ×2
+  - `stopping a condition node without downstream Lead keeps parallel siblings running and marks decision.stopped without halting @ test/executor.test.mjs:2447`
+  - `stopping one branch of a diamond fan-in keeps convergent downstream runnable via surviving sibling @ test/executor.test.mjs:2520`
+- **editing** ×2
+  - `editing canvas plan.task invalidates retryFailed cache instead of inheriting stale priorEffectiveTask @ test/executor.test.mjs:2585`
+  - `editing the canvas during terminal-Lead delivery preserves the pending marker @ test/tools.test.mjs:1111`
+- **wouldCycle** ×1
+  - `wouldCycle blocks cycles and edges pointing into entry Lead @ test/client.test.mjs:10`
+- **soloLeadNodeId** ×1
+  - `soloLeadNodeIds skips blank-role solo chained Leads while keeping role-bearing or subagent-fed Leads active @ test/client.test.mjs:23`
+- **layoutGraph** ×1
+  - `layoutGraph lays out DAG columns cleanly without overlapping nodes @ test/client.test.mjs:64`
+- **builtinTemplat** ×1
+  - `builtinTemplates returns valid acyclic templates and buildPlan accepts blank task @ test/client.test.mjs:87`
+- **deadEndNodeIds** ×1
+  - `deadEndNodeIds warns on unlinked agents before/beside a Lead, but not on terminal agents after a Lead @ test/client.test.mjs:110`
+- **no-outgoing** ×1
+  - `no-outgoing warnings survive sequential cuts without disabling legal terminal agents @ test/client.test.mjs:142`
+- **rendered** ×1
+  - `rendered warning and inactive cards agree in zh/en, lr/tb, enabled and disabled canvases @ test/client.test.mjs:193`
+- **entry** ×1
+  - `entry -> agent -> agent always renders the original yellow no-outgoing badge and dashed terminal border @ test/client.test.mjs:233`
+
+> 使用规则：图上每个节点/每条边若来自代码，必须能回指到本文某个 `file:line`；指不到的写进 assumptions，不许当事实。

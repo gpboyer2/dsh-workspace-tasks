@@ -1,0 +1,90 @@
+%% 任务串并行与会话来源 · 程序流程图（目标运行时行为）
+%% 目标：任务按依赖串并行；每任务明确会话来源；失败不偷偷放行下游
+flowchart TD
+  N0([开始：用户打开 Workflow 标签]) --> N1{"选定作用域：工作区还是具体会话？"}
+  N1 -- 工作区 --> P0["在该工作区新建或复用空白会话"]
+  P0 --> S
+  N1 -- 具体会话 --> S
+  S([收到总目标]) --> P1["把总目标拆成任务卡并连上依赖"]
+  P1 --> P2["为每张任务卡定会话来源<br/>新会话 / 承接指定任务的会话"]
+  P2 --> D1{"任务图合法？<br/>无环、无非法回环"}
+  D1 -- 否 --> X1["说明哪条依赖不合法并拒绝运行"] --> Z1([结束：未运行])
+  D1 -- 是 --> P3["从任务卡里找出依赖已完成的就绪任务"]
+  P3 --> D2{"有就绪任务？"}
+  D2 -- 否 --> D6{"已无可推进任务？"}
+  D2 -- 是 --> D2b{"还有空闲并发槽？"}
+  D2b -- 否 --> W1["等待任意一个运行中的任务结束"] --> P3
+  D2b -- 是 --> P4["启动任务：<br/>新会话或续接指定会话"]
+  P4 --> D3{"这个任务要交回主对话拍板？"}
+  D3 -- 是 --> P5["暂停并在画布亮待拍板"] --> P6["你在聊天里给出拍板结论"] --> P3
+  D3 -- 否 --> D4{"任务成功且产出不为空？"}
+  D4 -- 否 --> P7["标记失败并通知你<br/>下游不自动开跑"]
+  D4 -- 是 --> D6
+  D6 -- 否 --> P3
+  D6 -- 是 --> D9{"本轮有失败任务？"}
+  D9 -- 是 --> P9["汇总失败原因与未启动的下游，交回主对话"]
+  D9 -- 否 --> P10["汇总各任务结果，交回主对话"] --> Z2([结束：完成])
+  P9 --> Z3([结束：有失败])
+  Q1["用户点终止"] --> P11["停止整轮运行并保留已完成结果"] --> Z3
+
+%% @note N0 "用户打开右侧 Workflow 标签，先看到工作区卡片瀑布流"
+%% @note N1 "目标入口：用户可以在一个工作区下开始编排，也可以在某个具体会话里开始编排"
+%% @note P0 "目标：选工作区时，在该工作区新建或复用空白会话来承载这次编排"
+%% @note S "拿到承载编排的会话并在主对话或画布入口给出总目标，流程开始"
+%% @note P1 "把总目标拆成多张任务卡，用依赖线表达谁等谁；没有依赖的任务可并行"
+%% @note P2 "给每张任务卡确定会话来源：新会话拿独立上下文，承接会话沿用指定任务的上下文"
+%% @note P3 "按依赖挑出所有上游已完成的任务，作为本轮可启动的候选"
+%% @note P4 "有空闲并发槽时启动任务；新会话新建子会话，承接则直接用被承接任务的子会话继续"
+%% @note P5 "任务需要主对话拍板时暂停整轮，画布亮待拍板"
+%% @note P6 "用户在聊天里拍板后，从暂停处继续调度下游"
+%% @note P7 "任务失败或空输出时标记失败并通知用户；目标行为是下游不自动启动"
+%% @note P9 "汇总失败列表和被阻塞的下游，交回主对话让用户决定重试或放弃"
+%% @note P10 "全部任务成功后汇总结果与复盘，交回主对话定稿"
+%% @note Q1 "用户在任意时刻点终止，整轮运行被取消"
+%% @note P11 "停止所有在跑任务，保留已完成任务的结果以便重跑"
+
+%% ===== 实现细节（@bind）=====
+%% @bind N0 none="纯界面元素：打开 Workflow 标签的用户动作"
+%% @bind N1 none="当前代码暂未实现细节：目前插件只跟随当前会话，没有工作区/会话作用域选择入口"
+%% @bind P0 none="当前代码暂未实现细节：目标在工作区新建或复用空白会话承载编排；当前插件不能从工作区入口创建会话"
+%% @bind S table="画布文档 .dsh/canvas/<sid>.json" stack="React 侧栏画布 + DSH 主对话" func="runFromEntry @ src/client/20-workflow-canvas.js:590"
+%% @bind P1 table="画布文档 .dsh/canvas/<sid>.json" stack="Cordis 工具 + 侧栏画布" func="registerCanvasTools @ lib/tools.js:51"
+%% @bind P2 none="当前代码暂未实现细节：没有任务级“会话来源”字段；新会话靠默认行为，承接靠紫色 session-ref 连线，重跑复用靠 keepSession 记忆开关"
+%% @bind D1 table="画布文档 .dsh/canvas/<sid>.json" stack="Cordis Host 图校验" func="orderNodes @ lib/graph.js:90"
+%% @bind D1 func="validateLoopEdges @ lib/graph.js:974"
+%% @bind X1 table="画布文档 .dsh/canvas/<sid>.json" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P3 table=".run.json 运行快照" stack="Cordis Host 执行器" func="depsOf @ lib/executor.js:600"
+%% @bind D2 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind D2b table=".run.json 运行快照" stack="Cordis Host 执行器" func="launchReadyAgents @ lib/executor.js:727"
+%% @bind W1 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P4 table=".run.json 运行快照" stack="Cordis Host + DSH subagents" func="spawnOnce @ lib/spawn.js:50"
+%% @bind P4 func="spawnNode @ lib/spawn.js:288"
+%% @bind D3 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P5 table=".run.json 运行快照" stack="Cordis Host 执行器" func="emitRunState @ lib/executor.js:576"
+%% @bind P6 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P6 func="reconcilePausedLeadState @ lib/graph.js:1645"
+%% @bind D4 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P7 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind D6 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind D9 table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind P9 table=".run.json 运行快照" stack="Cordis Host + DSH subagents" func="registerCanvasTools @ lib/tools.js:51"
+%% @bind P10 table=".run.json 运行快照" stack="Cordis Host + DSH subagents" func="registerCanvasTools @ lib/tools.js:51"
+%% @bind Q1 table="localStorage + .run.json" stack="React 侧栏画布" func="stopWorkflow @ src/client/20-workflow-canvas.js:658"
+%% @bind P11 table=".run.json 运行快照" stack="Cordis Host 执行器" func="abortSessionRun @ lib/executor.js:65"
+
+%% @note D1 "运行前校验任务图：前向不成环，回环边只允许条件节点指回严格前向祖先"
+%% @note X1 "任务图不合法时明确说明原因并拒绝启动，不猜着跑"
+%% @note Z1 "任务图未通过校验，本轮没有启动任何任务"
+%% @note D2 "判断当前是否存在上游已全部完成的就绪任务"
+%% @note D2b "判断并发池是否还有空位；没有就等任意在跑任务结束再找"
+%% @note W1 "并发满时等待任意一个运行中任务结束，空出槽位后重新调度"
+%% @note D3 "判断当前任务是不是交给主对话执行的 Lead 节点"
+%% @note D4 "检查任务正常结束且输出不为空；条件节点的判决按其自身分支规则走"
+%% @note D6 "判断本轮是否已无可推进的任务；还有就绪或运行中的任务就继续循环"
+%% @note D9 "判断本轮是否存在失败任务，决定收口为失败还是成功"
+%% @note Z2 "所有任务成功完成，本轮结束"
+%% @note Z3 "存在失败或用户终止，本轮以非成功状态结束"
+
+%% @bind Z1 none="结束标记：本轮未启动任何任务，无运行时实现细节"
+%% @bind Z2 none="结束标记：正常完成，无运行时实现细节"
+%% @bind Z3 none="结束标记：失败或终止，无运行时实现细节"

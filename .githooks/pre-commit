@@ -1,0 +1,21 @@
+#!/bin/sh
+# 提交前检查：暂存格式化 + 注释 + md 套话 + 目录布局 + 文件行数 + 单行委托。
+# 规则见 docs/agents/LAYOUT.md、COMMENTS.md 与 MD-WRITING.md。
+# 生效方式：npm run hooks:install
+# 临时跳过（不推荐）：git commit --no-verify
+root=$(git rev-parse --show-toplevel)
+if ! command -v node >/dev/null 2>&1; then
+  echo "❌ pre-commit：找不到 node。本仓库的检查脚本要求 Node 18 及以上，先让它进 PATH 再提交。" >&2
+  exit 1
+fi
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)'; then
+  echo "❌ pre-commit：Node 版本过低，本仓库的检查脚本要求 Node 18 及以上。" >&2
+  exit 1
+fi
+bash "$root/scripts/precommit-format-staged.sh" || exit 1
+node "$root/scripts/check-comment-limit.mjs" || exit 1
+node "$root/scripts/check-md-filler.mjs" || exit 1
+node "$root/scripts/check-layout.mjs" || exit 1
+node "$root/scripts/check-file-length.mjs" || exit 1
+node "$root/scripts/check-delegate-wrapper.mjs" || exit 1
+exit 0

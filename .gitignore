@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+.dsh/
+.agents/
+GEMINI.md
+TODO.local.md
+
+output/

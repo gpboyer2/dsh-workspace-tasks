@@ -1,0 +1,51 @@
+%% 任务串并行与会话来源 · 任务状态流转图（目标）
+%% 对象：任务卡（一张卡 = 一次任务），不是整张画布
+stateDiagram-v2
+  state "等依赖" as WaitingDeps
+  state "就绪" as Ready
+  state "执行中" as Running
+  state "待你拍板" as Paused
+  state "已完成" as Done
+  state "失败" as Failed
+  state "已终止" as Stopped
+
+  [*] --> WaitingDeps: 提交任务图 / 上游尚未全部完成
+  [*] --> Ready: 提交任务图 / 没有上游依赖
+  WaitingDeps --> Ready: 上游任务全部成功完成
+  Ready --> Running: 并发池有空位 / 领取任务
+  Running --> Done: 任务正常结束且产出不为空
+  Running --> Failed: 任务报错或输出为空
+  Running --> Paused: 任务要交回主对话拍板
+  Paused --> Running: 你在聊天里给出拍板结论 / 续跑
+  Running --> Stopped: 你点终止整轮或只终止此任务
+  Ready --> Stopped: 你点终止整轮
+  Paused --> Stopped: 你取消这轮等待
+  Failed --> Ready: 你要求重试失败任务
+  Stopped --> Ready: 你要求重跑该任务
+  WaitingDeps --> [*]: 上游失败且你决定放弃 / 下游不再启动
+  Done --> [*]
+  Failed --> [*]: 你放弃重试并结束本轮
+  Stopped --> [*]
+
+  note right of WaitingDeps
+    目标行为：上游失败时下游停在这里，等用户决定重试或放弃。
+    当前实现上游失败后下游仍会带警告继续，差异见 architecture.md。
+  end note
+
+%% @note WaitingDeps "有上游依赖的任务已进入图，但上游还没全部成功完成，不能启动"
+%% @note Ready "上游条件已满足或本来就没有上游，等一个并发空位就能启动"
+%% @note Running "任务正在执行：新会话在跑，或承接的旧会话在继续"
+%% @note Paused "任务被指定由主对话拍板，整轮暂停等用户回复"
+%% @note Done "任务正常结束且有产出，下游可能因此变成就绪"
+%% @note Failed "任务报错或输出为空，需要重试或放弃"
+%% @note Stopped "用户主动终止该任务或整轮，保留已完成任务的结果"
+
+%% ===== 实现细节（@bind）=====
+%% @bind WaitingDeps none="当前代码暂未实现细节：任务没有独立的“等依赖”状态，未就绪的节点只是不进入就绪集合"
+%% @bind Ready none="当前代码暂未实现细节：就绪任务在调度循环里即时算出，卡片不显示“就绪”状态"
+%% @bind Running table=".run.json 运行快照" stack="Cordis Host + DSH subagents" func="spawnOnce @ lib/spawn.js:50"
+%% @bind Paused table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind Paused func="emitRunState @ lib/executor.js:576"
+%% @bind Done table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind Failed table=".run.json 运行快照" stack="Cordis Host 执行器" func="executePlan @ lib/executor.js:221"
+%% @bind Stopped table=".run.json 运行快照" stack="Cordis Host 执行器" func="abortSessionNode @ lib/executor.js:176"

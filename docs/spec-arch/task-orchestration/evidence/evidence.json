@@ -1,0 +1,6042 @@
+{
+  "root": "/Users/peng/Desktop/Project/dsh-workflow-canvas",
+  "generatedAt": "2026-12-17T03:09:45.901Z",
+  "stats": {
+    "files": 37,
+    "bytes": 1753310,
+    "languages": {
+      ".js": 27,
+      ".mjs": 10
+    },
+    "skipped": 0
+  },
+  "entrypoints": [
+    {
+      "path": "index.js",
+      "note": "package.json main"
+    },
+    {
+      "path": "node scripts/build-client.mjs",
+      "note": "npm run build"
+    },
+    {
+      "path": "node --test",
+      "note": "npm run test"
+    },
+    {
+      "path": "index.js",
+      "note": "常见入口/部署文件"
+    }
+  ],
+  "routes": [],
+  "stateEnums": [],
+  "stateCandidates": [
+    "done",
+    "running",
+    "pending",
+    "need-lead",
+    "halted",
+    "idle",
+    "string",
+    "waiting",
+    "failed",
+    "reused",
+    "disabled",
+    "unknown",
+    "stopped",
+    "delivered",
+    "ready",
+    "pruned",
+    "empty",
+    "aborted",
+    "cancelled",
+    "delivering",
+    "incomplete",
+    "completed",
+    "legacy"
+  ],
+  "transitions": [
+    {
+      "expr": "this.state = { error: null }",
+      "target": "",
+      "file": "client.js",
+      "line": 4028
+    },
+    {
+      "expr": "setStatus(msg)",
+      "target": "",
+      "file": "client.js",
+      "line": 4869
+    },
+    {
+      "expr": "setStatus('')",
+      "target": "",
+      "file": "client.js",
+      "line": 4871
+    },
+    {
+      "expr": "this.state = { error: null }",
+      "target": "",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 9
+    },
+    {
+      "expr": "setStatus(msg)",
+      "target": "",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 850
+    },
+    {
+      "expr": "setStatus('')",
+      "target": "",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 852
+    }
+  ],
+  "statusLiterals": [
+    {
+      "value": "done",
+      "count": 74,
+      "sample": "client.js:2231"
+    },
+    {
+      "value": "running",
+      "count": 41,
+      "sample": "client.js:1942"
+    },
+    {
+      "value": "pending",
+      "count": 32,
+      "sample": "client.js:2230"
+    },
+    {
+      "value": "need-lead",
+      "count": 25,
+      "sample": "client.js:2037"
+    },
+    {
+      "value": "halted",
+      "count": 19,
+      "sample": "client.js:4754"
+    },
+    {
+      "value": "idle",
+      "count": 16,
+      "sample": "client.js:2218"
+    },
+    {
+      "value": "string",
+      "count": 13,
+      "sample": "client.js:2050"
+    },
+    {
+      "value": "waiting",
+      "count": 11,
+      "sample": "client.js:1955"
+    },
+    {
+      "value": "failed",
+      "count": 11,
+      "sample": "client.js:2318"
+    },
+    {
+      "value": "reused",
+      "count": 7,
+      "sample": "client.js:2317"
+    },
+    {
+      "value": "disabled",
+      "count": 6,
+      "sample": "client.js:1922"
+    },
+    {
+      "value": "unknown",
+      "count": 6,
+      "sample": "client.js:2335"
+    },
+    {
+      "value": "stopped",
+      "count": 5,
+      "sample": "client.js:7755"
+    },
+    {
+      "value": "delivered",
+      "count": 5,
+      "sample": "test/client.test.mjs:1167"
+    },
+    {
+      "value": "ready",
+      "count": 4,
+      "sample": "client.js:1974"
+    },
+    {
+      "value": "pruned",
+      "count": 4,
+      "sample": "client.js:2319"
+    },
+    {
+      "value": "empty",
+      "count": 3,
+      "sample": "client.js:2318"
+    },
+    {
+      "value": "aborted",
+      "count": 3,
+      "sample": "lib/delivery.js:51"
+    },
+    {
+      "value": "cancelled",
+      "count": 3,
+      "sample": "lib/executor.js:205"
+    },
+    {
+      "value": "delivering",
+      "count": 2,
+      "sample": "client.js:1932"
+    },
+    {
+      "value": "incomplete",
+      "count": 2,
+      "sample": "lib/delivery.js:61"
+    },
+    {
+      "value": "completed",
+      "count": 2,
+      "sample": "test/executor.test.mjs:1416"
+    },
+    {
+      "value": "legacy",
+      "count": 1,
+      "sample": "test/client.test.mjs:2072"
+    }
+  ],
+  "handlers": [
+    {
+      "name": "LiveElapsedText",
+      "file": "client.js",
+      "line": 19
+    },
+    {
+      "name": "isDockElementHidden",
+      "file": "client.js",
+      "line": 44
+    },
+    {
+      "name": "resolveWorkspaceFiles",
+      "file": "client.js",
+      "line": 66
+    },
+    {
+      "name": "ensureStyles",
+      "file": "client.js",
+      "line": 140
+    },
+    {
+      "name": "pick",
+      "file": "client.js",
+      "line": 767
+    },
+    {
+      "name": "mapLocaleToCanvasLang",
+      "file": "client.js",
+      "line": 771
+    },
+    {
+      "name": "loadSavedLang",
+      "file": "client.js",
+      "line": 777
+    },
+    {
+      "name": "readHostLocaleLang",
+      "file": "client.js",
+      "line": 786
+    },
+    {
+      "name": "loadLang",
+      "file": "client.js",
+      "line": 818
+    },
+    {
+      "name": "loadStarterCollapsed",
+      "file": "client.js",
+      "line": 822
+    },
+    {
+      "name": "saveStarterCollapsed",
+      "file": "client.js",
+      "line": 830
+    },
+    {
+      "name": "filterPresetEntries",
+      "file": "client.js",
+      "line": 836
+    },
+    {
+      "name": "normalizeRefsUI",
+      "file": "client.js",
+      "line": 1532
+    },
+    {
+      "name": "commentPalette",
+      "file": "client.js",
+      "line": 1550
+    },
+    {
+      "name": "normalizeCommentsUI",
+      "file": "client.js",
+      "line": 1554
+    },
+    {
+      "name": "nodesInsideComment",
+      "file": "client.js",
+      "line": 1591
+    },
+    {
+      "name": "boundsForNodes",
+      "file": "client.js",
+      "line": 1606
+    },
+    {
+      "name": "refitCommentsAfterLayout",
+      "file": "client.js",
+      "line": 1635
+    },
+    {
+      "name": "commentHeaderScale",
+      "file": "client.js",
+      "line": 1648
+    },
+    {
+      "name": "resizeCommentBox",
+      "file": "client.js",
+      "line": 1656
+    },
+    {
+      "name": "mergeCommentsForDoc",
+      "file": "client.js",
+      "line": 1683
+    },
+    {
+      "name": "clampMenuPos",
+      "file": "client.js",
+      "line": 1811
+    },
+    {
+      "name": "cloneSelection",
+      "file": "client.js",
+      "line": 1826
+    },
+    {
+      "name": "nextSelectionOnNodeClick",
+      "file": "client.js",
+      "line": 1862
+    },
+    {
+      "name": "socketCenterY",
+      "file": "client.js",
+      "line": 1872
+    },
+    {
+      "name": "compatibleTargetsForWire",
+      "file": "client.js",
+      "line": 1880
+    },
+    {
+      "name": "conditionVerdictSummary",
+      "file": "client.js",
+      "line": 1890
+    },
+    {
+      "name": "entryRunButtonState",
+      "file": "client.js",
+      "line": 1918
+    },
+    {
+      "name": "stopButtonState",
+      "file": "client.js",
+      "line": 1984
+    },
+    {
+      "name": "deriveLeadStatuses",
+      "file": "client.js",
+      "line": 2019
+    },
+    {
+      "name": "loopProgressDisplay",
+      "file": "client.js",
+      "line": 2112
+    },
+    {
+      "name": "formatDurationMs",
+      "file": "client.js",
+      "line": 2200
+    },
+    {
+      "name": "buildRunSummaryView",
+      "file": "client.js",
+      "line": 2217
+    },
+    {
+      "name": "formatRunSummaryMarkdown",
+      "file": "client.js",
+      "line": 2385
+    },
+    {
+      "name": "isCustomBranches",
+      "file": "client.js",
+      "line": 2465
+    },
+    {
+      "name": "conditionBranchesForUI",
+      "file": "client.js",
+      "line": 2469
+    },
+    {
+      "name": "nodeHeight",
+      "file": "client.js",
+      "line": 2487
+    },
+    {
+      "name": "outputSocketY",
+      "file": "client.js",
+      "line": 2495
+    },
+    {
+      "name": "outputSocketX",
+      "file": "client.js",
+      "line": 2506
+    },
+    {
+      "name": "inputSocketPos",
+      "file": "client.js",
+      "line": 2517
+    },
+    {
+      "name": "findNearestInputSnap",
+      "file": "client.js",
+      "line": 2526
+    },
+    {
+      "name": "outputSocketPos",
+      "file": "client.js",
+      "line": 2544
+    },
+    {
+      "name": "edgeColorFor",
+      "file": "client.js",
+      "line": 2559
+    },
+    {
+      "name": "defaultNodes",
+      "file": "client.js",
+      "line": 2573
+    },
+    {
+      "name": "defaultEdges",
+      "file": "client.js",
+      "line": 2581
+    },
+    {
+      "name": "ensureEntry",
+      "file": "client.js",
+      "line": 2592
+    },
+    {
+      "name": "edgeKeyUI",
+      "file": "client.js",
+      "line": 2613
+    },
+    {
+      "name": "normalizeMaxIterationsUI",
+      "file": "client.js",
+      "line": 2617
+    },
+    {
+      "name": "forwardEdgesUI",
+      "file": "client.js",
+      "line": 2624
+    },
+    {
+      "name": "loopMemberIdsUI",
+      "file": "client.js",
+      "line": 2629
+    },
+    {
+      "name": "loopGroupsForUI",
+      "file": "client.js",
+      "line": 2663
+    },
+    {
+      "name": "pruneInvalidLoopEdges",
+      "file": "client.js",
+      "line": 2688
+    },
+    {
+      "name": "canLinkAsLoop",
+      "file": "client.js",
+      "line": 2702
+    },
+    {
+      "name": "analyzeLoopSelection",
+      "file": "client.js",
+      "line": 2720
+    },
+    {
+      "name": "loopEdgeArc",
+      "file": "client.js",
+      "line": 2787
+    },
+    {
+      "name": "edgeCurve",
+      "file": "client.js",
+      "line": 2876
+    },
+    {
+      "name": "edgePath",
+      "file": "client.js",
+      "line": 2913
+    },
+    {
+      "name": "distanceToEdge",
+      "file": "client.js",
+      "line": 2922
+    },
+    {
+      "name": "distanceToSegment",
+      "file": "client.js",
+      "line": 2947
+    },
+    {
+      "name": "topoOrder",
+      "file": "client.js",
+      "line": 2957
+    },
+    {
+      "name": "reachableFrom",
+      "file": "client.js",
+      "line": 2979
+    },
+    {
+      "name": "classifyCanvasNodes",
+      "file": "client.js",
+      "line": 2998
+    },
+    {
+      "name": "canvasActivityKey",
+      "file": "client.js",
+      "line": 3075
+    },
+    {
+      "name": "soloLeadNodeIds",
+      "file": "client.js",
+      "line": 3080
+    },
+    {
+      "name": "deadEndNodeIds",
+      "file": "client.js",
+      "line": 3084
+    },
+    {
+      "name": "nodeActivityStyle",
+      "file": "client.js",
+      "line": 3088
+    },
+    {
+      "name": "wouldCycle",
+      "file": "client.js",
+      "line": 3104
+    },
+    {
+      "name": "layoutGraph",
+      "file": "client.js",
+      "line": 3124
+    },
+    {
+      "name": "builtinTemplates",
+      "file": "client.js",
+      "line": 3191
+    },
+    {
+      "name": "buildPlan",
+      "file": "client.js",
+      "line": 3515
+    },
+    {
+      "name": "loadCutMode",
+      "file": "client.js",
+      "line": 3615
+    },
+    {
+      "name": "saveCutMode",
+      "file": "client.js",
+      "line": 3623
+    },
+    {
+      "name": "loadEffectLevel",
+      "file": "client.js",
+      "line": 3629
+    },
+    {
+      "name": "saveEffectLevel",
+      "file": "client.js",
+      "line": 3641
+    },
+    {
+      "name": "nextEffectLevel",
+      "file": "client.js",
+      "line": 3647
+    },
+    {
+      "name": "loadMaxParallel",
+      "file": "client.js",
+      "line": 3652
+    },
+    {
+      "name": "saveMaxParallel",
+      "file": "client.js",
+      "line": 3660
+    },
+    {
+      "name": "nextMaxParallel",
+      "file": "client.js",
+      "line": 3666
+    },
+    {
+      "name": "normalizeShortcut",
+      "file": "client.js",
+      "line": 3672
+    },
+    {
+      "name": "formatShortcutFromEvent",
+      "file": "client.js",
+      "line": 3700
+    },
+    {
+      "name": "matchesShortcut",
+      "file": "client.js",
+      "line": 3721
+    },
+    {
+      "name": "applyShortcutBinding",
+      "file": "client.js",
+      "line": 3728
+    },
+    {
+      "name": "loadShortcuts",
+      "file": "client.js",
+      "line": 3744
+    },
+    {
+      "name": "saveShortcuts",
+      "file": "client.js",
+      "line": 3760
+    },
+    {
+      "name": "dropdownAlign",
+      "file": "client.js",
+      "line": 3767
+    },
+    {
+      "name": "zoomAroundPoint",
+      "file": "client.js",
+      "line": 3777
+    },
+    {
+      "name": "scrubZoom",
+      "file": "client.js",
+      "line": 3792
+    },
+    {
+      "name": "applyPanStep",
+      "file": "client.js",
+      "line": 3804
+    },
+    {
+      "name": "normalizeDirection",
+      "file": "client.js",
+      "line": 3813
+    },
+    {
+      "name": "loadDefaultDirection",
+      "file": "client.js",
+      "line": 3817
+    },
+    {
+      "name": "saveDefaultDirection",
+      "file": "client.js",
+      "line": 3825
+    },
+    {
+      "name": "loadPresets",
+      "file": "client.js",
+      "line": 3831
+    },
+    {
+      "name": "savePresets",
+      "file": "client.js",
+      "line": 3842
+    },
+    {
+      "name": "sanitizeSessionFileBaseUI",
+      "file": "client.js",
+      "line": 3862
+    },
+    {
+      "name": "extractCanvasJsonFromText",
+      "file": "client.js",
+      "line": 3874
+    },
+    {
+      "name": "storageKey",
+      "file": "client.js",
+      "line": 3930
+    },
+    {
+      "name": "loadDoc",
+      "file": "client.js",
+      "line": 3934
+    },
+    {
+      "name": "pruneSessionStorage",
+      "file": "client.js",
+      "line": 3952
+    },
+    {
+      "name": "saveDoc",
+      "file": "client.js",
+      "line": 3983
+    },
+    {
+      "name": "sessionFace",
+      "file": "client.js",
+      "line": 4008
+    },
+    {
+      "name": "WorkflowCanvas",
+      "file": "client.js",
+      "line": 4075
+    },
+    {
+      "name": "sanitizeOne",
+      "file": "client.js",
+      "line": 1701
+    },
+    {
+      "name": "prevMatchesSameSet",
+      "file": "client.js",
+      "line": 1713
+    },
+    {
+      "name": "statusLabel",
+      "file": "client.js",
+      "line": 2389
+    },
+    {
+      "name": "kindLabel",
+      "file": "client.js",
+      "line": 2401
+    },
+    {
+      "name": "esc",
+      "file": "client.js",
+      "line": 2402
+    },
+    {
+      "name": "buildRoundedPath",
+      "file": "client.js",
+      "line": 2812
+    },
+    {
+      "name": "isInactive",
+      "file": "client.js",
+      "line": 3525
+    },
+    {
+      "name": "isCanvasCandidate",
+      "file": "client.js",
+      "line": 3876
+    },
+    {
+      "name": "orderModelGroups",
+      "file": "client.js",
+      "line": 4058
+    },
+    {
+      "name": "rank",
+      "file": "client.js",
+      "line": 4060
+    },
+    {
+      "name": "modelProviderName",
+      "file": "client.js",
+      "line": 4069
+    },
+    {
+      "name": "refreshPresets",
+      "file": "client.js",
+      "line": 4186
+    },
+    {
+      "name": "sync",
+      "file": "client.js",
+      "line": 4194
+    },
+    {
+      "name": "onStorage",
+      "file": "client.js",
+      "line": 4195
+    },
+    {
+      "name": "onVis",
+      "file": "client.js",
+      "line": 4198
+    },
+    {
+      "name": "syncLang",
+      "file": "client.js",
+      "line": 4224
+    },
+    {
+      "name": "onStorage",
+      "file": "client.js",
+      "line": 4229
+    },
+    {
+      "name": "toggleLang",
+      "file": "client.js",
+      "line": 4257
+    },
+    {
+      "name": "flush",
+      "file": "client.js",
+      "line": 4322
+    },
+    {
+      "name": "flushNow",
+      "file": "client.js",
+      "line": 4343
+    },
+    {
+      "name": "planSig",
+      "file": "client.js",
+      "line": 4364
+    },
+    {
+      "name": "flattenModelGroups",
+      "file": "client.js",
+      "line": 4399
+    },
+    {
+      "name": "fetchRemoteModelCatalog",
+      "file": "client.js",
+      "line": 4418
+    },
+    {
+      "name": "isAlive",
+      "file": "client.js",
+      "line": 4451
+    },
+    {
+      "name": "applySnap",
+      "file": "client.js",
+      "line": 4462
+    },
+    {
+      "name": "onDown",
+      "file": "client.js",
+      "line": 4526
+    },
+    {
+      "name": "serializeWireComments",
+      "file": "client.js",
+      "line": 4536
+    },
+    {
+      "name": "pushPlan",
+      "file": "client.js",
+      "line": 4545
+    },
+    {
+      "name": "runFromEntry",
+      "file": "client.js",
+      "line": 4609
+    },
+    {
+      "name": "stopWorkflow",
+      "file": "client.js",
+      "line": 4677
+    },
+    {
+      "name": "resolveRemoteSubagents",
+      "file": "client.js",
+      "line": 4684
+    },
+    {
+      "name": "stopSingleNode",
+      "file": "client.js",
+      "line": 4778
+    },
+    {
+      "name": "onSnapshot",
+      "file": "client.js",
+      "line": 4851
+    },
+    {
+      "name": "flash",
+      "file": "client.js",
+      "line": 4868
+    },
+    {
+      "name": "snapshotStaleCatalog",
+      "file": "client.js",
+      "line": 4877
+    },
+    {
+      "name": "readCatalog",
+      "file": "client.js",
+      "line": 4897
+    },
+    {
+      "name": "shallowEqualStatus",
+      "file": "client.js",
+      "line": 4971
+    },
+    {
+      "name": "shallowEqualRuns",
+      "file": "client.js",
+      "line": 4980
+    },
+    {
+      "name": "read",
+      "file": "client.js",
+      "line": 4991
+    },
+    {
+      "name": "stop",
+      "file": "client.js",
+      "line": 4997
+    },
+    {
+      "name": "readIfVisible",
+      "file": "client.js",
+      "line": 5000
+    },
+    {
+      "name": "onSnapshot",
+      "file": "client.js",
+      "line": 5008
+    },
+    {
+      "name": "commitView",
+      "file": "client.js",
+      "line": 5031
+    },
+    {
+      "name": "absorbScroll",
+      "file": "client.js",
+      "line": 5043
+    },
+    {
+      "name": "findScrollableChild",
+      "file": "client.js",
+      "line": 5052
+    },
+    {
+      "name": "onWheel",
+      "file": "client.js",
+      "line": 5067
+    },
+    {
+      "name": "pointTo",
+      "file": "client.js",
+      "line": 5089
+    },
+    {
+      "name": "centerOn",
+      "file": "client.js",
+      "line": 5099
+    },
+    {
+      "name": "viewportCenterWorld",
+      "file": "client.js",
+      "line": 5115
+    },
+    {
+      "name": "focusLead",
+      "file": "client.js",
+      "line": 5126
+    },
+    {
+      "name": "focusNode",
+      "file": "client.js",
+      "line": 5132
+    },
+    {
+      "name": "onZoomPillDown",
+      "file": "client.js",
+      "line": 5140
+    },
+    {
+      "name": "onMove",
+      "file": "client.js",
+      "line": 5152
+    },
+    {
+      "name": "onUp",
+      "file": "client.js",
+      "line": 5161
+    },
+    {
+      "name": "onBlurScrub",
+      "file": "client.js",
+      "line": 5169
+    },
+    {
+      "name": "fitView",
+      "file": "client.js",
+      "line": 5179
+    },
+    {
+      "name": "pushSnapshot",
+      "file": "client.js",
+      "line": 5246
+    },
+    {
+      "name": "undo",
+      "file": "client.js",
+      "line": 5257
+    },
+    {
+      "name": "redo",
+      "file": "client.js",
+      "line": 5282
+    },
+    {
+      "name": "openRun",
+      "file": "client.js",
+      "line": 5307
+    },
+    {
+      "name": "openNodeSession",
+      "file": "client.js",
+      "line": 5320
+    },
+    {
+      "name": "addNode",
+      "file": "client.js",
+      "line": 5341
+    },
+    {
+      "name": "deleteEdgeById",
+      "file": "client.js",
+      "line": 5401
+    },
+    {
+      "name": "openLoopEditor",
+      "file": "client.js",
+      "line": 5411
+    },
+    {
+      "name": "updateLoopMaxIterations",
+      "file": "client.js",
+      "line": 5417
+    },
+    {
+      "name": "createLoopFromSelection",
+      "file": "client.js",
+      "line": 5426
+    },
+    {
+      "name": "insertNodeOnEdge",
+      "file": "client.js",
+      "line": 5524
+    },
+    {
+      "name": "updateNode",
+      "file": "client.js",
+      "line": 5573
+    },
+    {
+      "name": "deleteNode",
+      "file": "client.js",
+      "line": 5592
+    },
+    {
+      "name": "deleteSelected",
+      "file": "client.js",
+      "line": 5606
+    },
+    {
+      "name": "duplicateSelected",
+      "file": "client.js",
+      "line": 5637
+    },
+    {
+      "name": "autoLayout",
+      "file": "client.js",
+      "line": 5647
+    },
+    {
+      "name": "toggleDirection",
+      "file": "client.js",
+      "line": 5661
+    },
+    {
+      "name": "clearCanvas",
+      "file": "client.js",
+      "line": 5678
+    },
+    {
+      "name": "copyTextToClipboard",
+      "file": "client.js",
+      "line": 5706
+    },
+    {
+      "name": "fallbackCopy",
+      "file": "client.js",
+      "line": 5707
+    },
+    {
+      "name": "exportToClipboard",
+      "file": "client.js",
+      "line": 5731
+    },
+    {
+      "name": "copyRunSummary",
+      "file": "client.js",
+      "line": 5746
+    },
+    {
+      "name": "addComment",
+      "file": "client.js",
+      "line": 5752
+    },
+    {
+      "name": "addCommentSmart",
+      "file": "client.js",
+      "line": 5797
+    },
+    {
+      "name": "updateComment",
+      "file": "client.js",
+      "line": 5817
+    },
+    {
+      "name": "deleteComment",
+      "file": "client.js",
+      "line": 5822
+    },
+    {
+      "name": "duplicateComment",
+      "file": "client.js",
+      "line": 5832
+    },
+    {
+      "name": "onCommentHeaderDown",
+      "file": "client.js",
+      "line": 5847
+    },
+    {
+      "name": "onCommentResizeDown",
+      "file": "client.js",
+      "line": 5891
+    },
+    {
+      "name": "onCommentContextMenu",
+      "file": "client.js",
+      "line": 5919
+    },
+    {
+      "name": "openAddMenuAtCursor",
+      "file": "client.js",
+      "line": 5941
+    },
+    {
+      "name": "onNodeDown",
+      "file": "client.js",
+      "line": 5965
+    },
+    {
+      "name": "onNodeContextMenu",
+      "file": "client.js",
+      "line": 6007
+    },
+    {
+      "name": "addNodeRef",
+      "file": "client.js",
+      "line": 6030
+    },
+    {
+      "name": "updateNodeRef",
+      "file": "client.js",
+      "line": 6037
+    },
+    {
+      "name": "removeNodeRef",
+      "file": "client.js",
+      "line": 6043
+    },
+    {
+      "name": "addConditionBranch",
+      "file": "client.js",
+      "line": 6050
+    },
+    {
+      "name": "renameConditionBranch",
+      "file": "client.js",
+      "line": 6069
+    },
+    {
+      "name": "removeConditionBranch",
+      "file": "client.js",
+      "line": 6080
+    },
+    {
+      "name": "onOutputDown",
+      "file": "client.js",
+      "line": 6094
+    },
+    {
+      "name": "tryAddEdge",
+      "file": "client.js",
+      "line": 6108
+    },
+    {
+      "name": "onOutputUp",
+      "file": "client.js",
+      "line": 6145
+    },
+    {
+      "name": "onInputDown",
+      "file": "client.js",
+      "line": 6158
+    },
+    {
+      "name": "onInputUp",
+      "file": "client.js",
+      "line": 6201
+    },
+    {
+      "name": "inside",
+      "file": "client.js",
+      "line": 6214
+    },
+    {
+      "name": "isEditable",
+      "file": "client.js",
+      "line": 6218
+    },
+    {
+      "name": "onDown",
+      "file": "client.js",
+      "line": 6223
+    },
+    {
+      "name": "onAuxClick",
+      "file": "client.js",
+      "line": 6234
+    },
+    {
+      "name": "onKeyDown",
+      "file": "client.js",
+      "line": 6237
+    },
+    {
+      "name": "onKeyUp",
+      "file": "client.js",
+      "line": 6244
+    },
+    {
+      "name": "onBlur",
+      "file": "client.js",
+      "line": 6250
+    },
+    {
+      "name": "isEditable",
+      "file": "client.js",
+      "line": 6291
+    },
+    {
+      "name": "onKey",
+      "file": "client.js",
+      "line": 6296
+    },
+    {
+      "name": "cancelRaf",
+      "file": "client.js",
+      "line": 6433
+    },
+    {
+      "name": "move",
+      "file": "client.js",
+      "line": 6438
+    },
+    {
+      "name": "up",
+      "file": "client.js",
+      "line": 6454
+    },
+    {
+      "name": "cancelDrag",
+      "file": "client.js",
+      "line": 6461
+    },
+    {
+      "name": "onCanvasDown",
+      "file": "client.js",
+      "line": 6489
+    },
+    {
+      "name": "onCanvasMove",
+      "file": "client.js",
+      "line": 6521
+    },
+    {
+      "name": "onCanvasUp",
+      "file": "client.js",
+      "line": 6646
+    },
+    {
+      "name": "savePresetNow",
+      "file": "client.js",
+      "line": 6785
+    },
+    {
+      "name": "applyCanvasDoc",
+      "file": "client.js",
+      "line": 6818
+    },
+    {
+      "name": "matchesDrop",
+      "file": "client.js",
+      "line": 6960
+    },
+    {
+      "name": "keyOf",
+      "file": "client.js",
+      "line": 6965
+    },
+    {
+      "name": "isPaneVisible",
+      "file": "client.js",
+      "line": 7065
+    },
+    {
+      "name": "statFingerprint",
+      "file": "client.js",
+      "line": 7073
+    },
+    {
+      "name": "readFirstMatch",
+      "file": "client.js",
+      "line": 7079
+    },
+    {
+      "name": "schedule",
+      "file": "client.js",
+      "line": 7125
+    },
+    {
+      "name": "tick",
+      "file": "client.js",
+      "line": 7133
+    },
+    {
+      "name": "wake",
+      "file": "client.js",
+      "line": 7230
+    },
+    {
+      "name": "importFromClipboard",
+      "file": "client.js",
+      "line": 7281
+    },
+    {
+      "name": "finish",
+      "file": "client.js",
+      "line": 7282
+    },
+    {
+      "name": "applyPreset",
+      "file": "client.js",
+      "line": 7301
+    },
+    {
+      "name": "applyTemplate",
+      "file": "client.js",
+      "line": 7344
+    },
+    {
+      "name": "deletePreset",
+      "file": "client.js",
+      "line": 7369
+    },
+    {
+      "name": "toggleEnabled",
+      "file": "client.js",
+      "line": 7378
+    },
+    {
+      "name": "modelValue",
+      "file": "client.js",
+      "line": 7385
+    },
+    {
+      "name": "modelEntry",
+      "file": "client.js",
+      "line": 7386
+    },
+    {
+      "name": "mainModelEntry",
+      "file": "client.js",
+      "line": 7394
+    },
+    {
+      "name": "reasoningEntry",
+      "file": "client.js",
+      "line": 7401
+    },
+    {
+      "name": "reasoningPolicy",
+      "file": "client.js",
+      "line": 7406
+    },
+    {
+      "name": "modelLabel",
+      "file": "client.js",
+      "line": 7415
+    },
+    {
+      "name": "reasoningOptions",
+      "file": "client.js",
+      "line": 7420
+    },
+    {
+      "name": "scopeToggle",
+      "file": "client.js",
+      "line": 7431
+    },
+    {
+      "name": "fallbackControl",
+      "file": "client.js",
+      "line": 7441
+    },
+    {
+      "name": "memoryToggle",
+      "file": "client.js",
+      "line": 7488
+    },
+    {
+      "name": "reasoningControl",
+      "file": "client.js",
+      "line": 7555
+    },
+    {
+      "name": "labelOf",
+      "file": "client.js",
+      "line": 7566
+    },
+    {
+      "name": "modelControl",
+      "file": "client.js",
+      "line": 7610
+    },
+    {
+      "name": "fxName",
+      "file": "client.js",
+      "line": 7692
+    },
+    {
+      "name": "inPriority",
+      "file": "client.js",
+      "line": 7704
+    },
+    {
+      "name": "summaryById",
+      "file": "client.js",
+      "line": 7784
+    },
+    {
+      "name": "renderBand",
+      "file": "client.js",
+      "line": 7989
+    },
+    {
+      "name": "hitTest",
+      "file": "client.js",
+      "line": 8186
+    },
+    {
+      "name": "refsControlBtn",
+      "file": "client.js",
+      "line": 8201
+    },
+    {
+      "name": "refsPopoverEl",
+      "file": "client.js",
+      "line": 8225
+    },
+    {
+      "name": "stVisual",
+      "file": "client.js",
+      "line": 8698
+    },
+    {
+      "name": "menuRow",
+      "file": "client.js",
+      "line": 9049
+    },
+    {
+      "name": "commitLoopDraft",
+      "file": "client.js",
+      "line": 9646
+    },
+    {
+      "name": "renderNodeStopBtn",
+      "file": "client.js",
+      "line": 10076
+    },
+    {
+      "name": "skillPath",
+      "file": "index.js",
+      "line": 105
+    },
+    {
+      "name": "readSkillGuide",
+      "file": "index.js",
+      "line": 113
+    },
+    {
+      "name": "fallbackGuide",
+      "file": "index.js",
+      "line": 125
+    },
+    {
+      "name": "apply",
+      "file": "index.js",
+      "line": 129
+    },
+    {
+      "name": "attemptRecovery",
+      "file": "index.js",
+      "line": 154
+    },
+    {
+      "name": "inspectPlan",
+      "file": "lib/context.js",
+      "line": 43
+    },
+    {
+      "name": "sessionIdFromContext",
+      "file": "lib/context.js",
+      "line": 118
+    },
+    {
+      "name": "buildActiveCanvasContext",
+      "file": "lib/context.js",
+      "line": 132
+    },
+    {
+      "name": "syncPresetsCatalog",
+      "file": "lib/context.js",
+      "line": 205
+    },
+    {
+      "name": "handleCanvasPreset",
+      "file": "lib/context.js",
+      "line": 218
+    },
+    {
+      "name": "textOfAssistantEvent",
+      "file": "lib/delivery.js",
+      "line": 22
+    },
+    {
+      "name": "eventTimeMs",
+      "file": "lib/delivery.js",
+      "line": 33
+    },
+    {
+      "name": "classifyTurnEnd",
+      "file": "lib/delivery.js",
+      "line": 44
+    },
+    {
+      "name": "outcomeFromNewestFirst",
+      "file": "lib/delivery.js",
+      "line": 73
+    },
+    {
+      "name": "liveOutcome",
+      "file": "lib/delivery.js",
+      "line": 94
+    },
+    {
+      "name": "liveTurnOpen",
+      "file": "lib/delivery.js",
+      "line": 111
+    },
+    {
+      "name": "coldOutcome",
+      "file": "lib/delivery.js",
+      "line": 136
+    },
+    {
+      "name": "wait",
+      "file": "lib/delivery.js",
+      "line": 189
+    },
+    {
+      "name": "finalizeDelivery",
+      "file": "lib/delivery.js",
+      "line": 198
+    },
+    {
+      "name": "recoverDeliveries",
+      "file": "lib/delivery.js",
+      "line": 319
+    },
+    {
+      "name": "adoptPendingDelivery",
+      "file": "lib/delivery.js",
+      "line": 363
+    },
+    {
+      "name": "recoverPendingDeliveryForSession",
+      "file": "lib/delivery.js",
+      "line": 378
+    },
+    {
+      "name": "currentTurnNumber",
+      "file": "lib/executor.js",
+      "line": 50
+    },
+    {
+      "name": "abortSessionRun",
+      "file": "lib/executor.js",
+      "line": 65
+    },
+    {
+      "name": "abortSessionNode",
+      "file": "lib/executor.js",
+      "line": 176
+    },
+    {
+      "name": "runPlan",
+      "file": "lib/executor.js",
+      "line": 197
+    },
+    {
+      "name": "executePlan",
+      "file": "lib/executor.js",
+      "line": 221
+    },
+    {
+      "name": "isInactive",
+      "file": "lib/executor.js",
+      "line": 293
+    },
+    {
+      "name": "buildLoopProgressList",
+      "file": "lib/executor.js",
+      "line": 574
+    },
+    {
+      "name": "emitRunState",
+      "file": "lib/executor.js",
+      "line": 576
+    },
+    {
+      "name": "snapshotLastRun",
+      "file": "lib/executor.js",
+      "line": 581
+    },
+    {
+      "name": "depsOf",
+      "file": "lib/executor.js",
+      "line": 600
+    },
+    {
+      "name": "nearestDownstreamLead",
+      "file": "lib/executor.js",
+      "line": 616
+    },
+    {
+      "name": "branchSkippedList",
+      "file": "lib/executor.js",
+      "line": 639
+    },
+    {
+      "name": "recomputeBranchPrune",
+      "file": "lib/executor.js",
+      "line": 640
+    },
+    {
+      "name": "onParentAbort",
+      "file": "lib/executor.js",
+      "line": 667
+    },
+    {
+      "name": "isAborted",
+      "file": "lib/executor.js",
+      "line": 688
+    },
+    {
+      "name": "finishAborted",
+      "file": "lib/executor.js",
+      "line": 694
+    },
+    {
+      "name": "launchReadyAgents",
+      "file": "lib/executor.js",
+      "line": 727
+    },
+    {
+      "name": "forwardRunAbort",
+      "file": "lib/executor.js",
+      "line": 759
+    },
+    {
+      "name": "onNodeAbort",
+      "file": "lib/executor.js",
+      "line": 768
+    },
+    {
+      "name": "leadNode",
+      "file": "lib/executor.js",
+      "line": 1181
+    },
+    {
+      "name": "withoutEntry",
+      "file": "lib/graph.js",
+      "line": 13
+    },
+    {
+      "name": "parsePayload",
+      "file": "lib/graph.js",
+      "line": 17
+    },
+    {
+      "name": "normalizeMaxIterations",
+      "file": "lib/graph.js",
+      "line": 32
+    },
+    {
+      "name": "isLoopEdge",
+      "file": "lib/graph.js",
+      "line": 41
+    },
+    {
+      "name": "forwardEdgesOf",
+      "file": "lib/graph.js",
+      "line": 45
+    },
+    {
+      "name": "loopMemberIds",
+      "file": "lib/graph.js",
+      "line": 54
+    },
+    {
+      "name": "orderNodes",
+      "file": "lib/graph.js",
+      "line": 90
+    },
+    {
+      "name": "upstreamOf",
+      "file": "lib/graph.js",
+      "line": 115
+    },
+    {
+      "name": "downstreamLabels",
+      "file": "lib/graph.js",
+      "line": 123
+    },
+    {
+      "name": "normalizeKind",
+      "file": "lib/graph.js",
+      "line": 131
+    },
+    {
+      "name": "normalizeRefs",
+      "file": "lib/graph.js",
+      "line": 141
+    },
+    {
+      "name": "normalizeComments",
+      "file": "lib/graph.js",
+      "line": 166
+    },
+    {
+      "name": "applyCommentPatch",
+      "file": "lib/graph.js",
+      "line": 225
+    },
+    {
+      "name": "normalizeBranch",
+      "file": "lib/graph.js",
+      "line": 365
+    },
+    {
+      "name": "normalizeBranches",
+      "file": "lib/graph.js",
+      "line": 382
+    },
+    {
+      "name": "conditionBranches",
+      "file": "lib/graph.js",
+      "line": 410
+    },
+    {
+      "name": "edgeKey",
+      "file": "lib/graph.js",
+      "line": 417
+    },
+    {
+      "name": "extractJsonObjects",
+      "file": "lib/graph.js",
+      "line": 426
+    },
+    {
+      "name": "parseStrictJsonObject",
+      "file": "lib/graph.js",
+      "line": 477
+    },
+    {
+      "name": "parseStrictConditionJson",
+      "file": "lib/graph.js",
+      "line": 488
+    },
+    {
+      "name": "parseConditionDecision",
+      "file": "lib/graph.js",
+      "line": 548
+    },
+    {
+      "name": "clipSafeSlice",
+      "file": "lib/graph.js",
+      "line": 636
+    },
+    {
+      "name": "clipUpstreamOutput",
+      "file": "lib/graph.js",
+      "line": 651
+    },
+    {
+      "name": "briefFor",
+      "file": "lib/graph.js",
+      "line": 673
+    },
+    {
+      "name": "extractResultError",
+      "file": "lib/graph.js",
+      "line": 770
+    },
+    {
+      "name": "textOf",
+      "file": "lib/graph.js",
+      "line": 789
+    },
+    {
+      "name": "failed",
+      "file": "lib/graph.js",
+      "line": 806
+    },
+    {
+      "name": "isEmptyOutput",
+      "file": "lib/graph.js",
+      "line": 811
+    },
+    {
+      "name": "buildLoopWarmPrompt",
+      "file": "lib/graph.js",
+      "line": 818
+    },
+    {
+      "name": "formatModelLabel",
+      "file": "lib/graph.js",
+      "line": 830
+    },
+    {
+      "name": "isPermissionFailure",
+      "file": "lib/graph.js",
+      "line": 839
+    },
+    {
+      "name": "isTransientFailure",
+      "file": "lib/graph.js",
+      "line": 857
+    },
+    {
+      "name": "reachableFrom",
+      "file": "lib/graph.js",
+      "line": 869
+    },
+    {
+      "name": "inactiveNodeSets",
+      "file": "lib/graph.js",
+      "line": 893
+    },
+    {
+      "name": "validateLoopEdges",
+      "file": "lib/graph.js",
+      "line": 974
+    },
+    {
+      "name": "analyzeCanvasWarnings",
+      "file": "lib/graph.js",
+      "line": 1014
+    },
+    {
+      "name": "normalizeCanvas",
+      "file": "lib/graph.js",
+      "line": 1067
+    },
+    {
+      "name": "applyPatch",
+      "file": "lib/graph.js",
+      "line": 1307
+    },
+    {
+      "name": "nodeExecSignature",
+      "file": "lib/graph.js",
+      "line": 1495
+    },
+    {
+      "name": "incomingForwardEdgeKeys",
+      "file": "lib/graph.js",
+      "line": 1525
+    },
+    {
+      "name": "computePrunedIds",
+      "file": "lib/graph.js",
+      "line": 1541
+    },
+    {
+      "name": "reconcilePausedLeadState",
+      "file": "lib/graph.js",
+      "line": 1645
+    },
+    {
+      "name": "resolveByToken",
+      "file": "lib/graph.js",
+      "line": 493
+    },
+    {
+      "name": "makeDecision",
+      "file": "lib/graph.js",
+      "line": 504
+    },
+    {
+      "name": "resolveByToken",
+      "file": "lib/graph.js",
+      "line": 553
+    },
+    {
+      "name": "makeDecision",
+      "file": "lib/graph.js",
+      "line": 565
+    },
+    {
+      "name": "tryObj",
+      "file": "lib/graph.js",
+      "line": 585
+    },
+    {
+      "name": "fmtTarget",
+      "file": "lib/graph.js",
+      "line": 681
+    },
+    {
+      "name": "estHeight",
+      "file": "lib/graph.js",
+      "line": 1235
+    },
+    {
+      "name": "coerceBool",
+      "file": "lib/graph.js",
+      "line": 1315
+    },
+    {
+      "name": "matchesRemovedEdge",
+      "file": "lib/graph.js",
+      "line": 1400
+    },
+    {
+      "name": "ancestorsOf",
+      "file": "lib/graph.js",
+      "line": 1549
+    },
+    {
+      "name": "addGates",
+      "file": "lib/graph.js",
+      "line": 1570
+    },
+    {
+      "name": "isBypassEdge",
+      "file": "lib/graph.js",
+      "line": 1577
+    },
+    {
+      "name": "isInactive",
+      "file": "lib/graph.js",
+      "line": 1717
+    },
+    {
+      "name": "pickBySet",
+      "file": "lib/graph.js",
+      "line": 1851
+    },
+    {
+      "name": "sanitizePresetEntry",
+      "file": "lib/presets.js",
+      "line": 285
+    },
+    {
+      "name": "sanitizePresetCatalog",
+      "file": "lib/presets.js",
+      "line": 405
+    },
+    {
+      "name": "summarizePresetNodes",
+      "file": "lib/presets.js",
+      "line": 422
+    },
+    {
+      "name": "resolvePresetByName",
+      "file": "lib/presets.js",
+      "line": 435
+    },
+    {
+      "name": "presetToPlanAndCanvas",
+      "file": "lib/presets.js",
+      "line": 484
+    },
+    {
+      "name": "estNodeH",
+      "file": "lib/presets.js",
+      "line": 530
+    },
+    {
+      "name": "delayWithSignal",
+      "file": "lib/spawn.js",
+      "line": 29
+    },
+    {
+      "name": "spawnOnce",
+      "file": "lib/spawn.js",
+      "line": 50
+    },
+    {
+      "name": "spawnNode",
+      "file": "lib/spawn.js",
+      "line": 288
+    },
+    {
+      "name": "resolveService",
+      "file": "lib/spawn.js",
+      "line": 455
+    },
+    {
+      "name": "readChildTurnError",
+      "file": "lib/spawn.js",
+      "line": 476
+    },
+    {
+      "name": "resolveSessionsService",
+      "file": "lib/spawn.js",
+      "line": 525
+    },
+    {
+      "name": "finish",
+      "file": "lib/spawn.js",
+      "line": 34
+    },
+    {
+      "name": "childKey",
+      "file": "lib/spawn.js",
+      "line": 51
+    },
+    {
+      "name": "run",
+      "file": "lib/spawn.js",
+      "line": 116
+    },
+    {
+      "name": "isUnsupportedReasoningError",
+      "file": "lib/spawn.js",
+      "line": 308
+    },
+    {
+      "name": "getCanvasLRU",
+      "file": "lib/state.js",
+      "line": 10
+    },
+    {
+      "name": "setProfileDir",
+      "file": "lib/store.js",
+      "line": 47
+    },
+    {
+      "name": "bindProfileContext",
+      "file": "lib/store.js",
+      "line": 52
+    },
+    {
+      "name": "resolveProfileDir",
+      "file": "lib/store.js",
+      "line": 57
+    },
+    {
+      "name": "storePath",
+      "file": "lib/store.js",
+      "line": 75
+    },
+    {
+      "name": "loadStore",
+      "file": "lib/store.js",
+      "line": 83
+    },
+    {
+      "name": "saveStore",
+      "file": "lib/store.js",
+      "line": 122
+    },
+    {
+      "name": "activeCanvasIds",
+      "file": "lib/store.js",
+      "line": 144
+    },
+    {
+      "name": "publishCanvas",
+      "file": "lib/store.js",
+      "line": 159
+    },
+    {
+      "name": "compactDecisionsForTelemetry",
+      "file": "lib/store.js",
+      "line": 179
+    },
+    {
+      "name": "runRoot",
+      "file": "lib/store.js",
+      "line": 198
+    },
+    {
+      "name": "publishRunState",
+      "file": "lib/store.js",
+      "line": 205
+    },
+    {
+      "name": "readRunStatePayload",
+      "file": "lib/store.js",
+      "line": 224
+    },
+    {
+      "name": "patchRunState",
+      "file": "lib/store.js",
+      "line": 239
+    },
+    {
+      "name": "buildLoopTelemetry",
+      "file": "lib/store.js",
+      "line": 260
+    },
+    {
+      "name": "emitRunStateFor",
+      "file": "lib/store.js",
+      "line": 327
+    },
+    {
+      "name": "safeSessionFileBase",
+      "file": "lib/telemetry.js",
+      "line": 25
+    },
+    {
+      "name": "writeFileAtomic",
+      "file": "lib/telemetry.js",
+      "line": 39
+    },
+    {
+      "name": "pruneMapLRU",
+      "file": "lib/telemetry.js",
+      "line": 64
+    },
+    {
+      "name": "touchMapLRU",
+      "file": "lib/telemetry.js",
+      "line": 77
+    },
+    {
+      "name": "cleanupStaleCanvasFiles",
+      "file": "lib/telemetry.js",
+      "line": 89
+    },
+    {
+      "name": "buildRunSummarySnapshot",
+      "file": "lib/telemetry.js",
+      "line": 137
+    },
+    {
+      "name": "hasPendingDelivery",
+      "file": "lib/tools.js",
+      "line": 41
+    },
+    {
+      "name": "registerCanvasTools",
+      "file": "lib/tools.js",
+      "line": 51
+    },
+    {
+      "name": "failedList",
+      "file": "lib/tools.js",
+      "line": 555
+    },
+    {
+      "name": "buildClient",
+      "file": "scripts/build-client.mjs",
+      "line": 39
+    },
+    {
+      "name": "topLevelNames",
+      "file": "scripts/build-client.mjs",
+      "line": 48
+    },
+    {
+      "name": "printMap",
+      "file": "scripts/build-client.mjs",
+      "line": 56
+    },
+    {
+      "name": "main",
+      "file": "scripts/build-client.mjs",
+      "line": 75
+    },
+    {
+      "name": "lf",
+      "file": "scripts/build-client.mjs",
+      "line": 36
+    },
+    {
+      "name": "readFragment",
+      "file": "scripts/build-client.mjs",
+      "line": 37
+    },
+    {
+      "name": "code",
+      "file": "scripts/build-client.mjs",
+      "line": 59
+    },
+    {
+      "name": "pass",
+      "file": "scripts/check.mjs",
+      "line": 16
+    },
+    {
+      "name": "fail",
+      "file": "scripts/check.mjs",
+      "line": 21
+    },
+    {
+      "name": "readUtf8",
+      "file": "scripts/check.mjs",
+      "line": 26
+    },
+    {
+      "name": "flattenKeys",
+      "file": "scripts/check.mjs",
+      "line": 30
+    },
+    {
+      "name": "stripBalancedBlock",
+      "file": "scripts/check.mjs",
+      "line": 43
+    },
+    {
+      "name": "loadClientTestExports",
+      "file": "scripts/check.mjs",
+      "line": 84
+    },
+    {
+      "name": "LiveElapsedText",
+      "file": "src/client/00-prelude.js",
+      "line": 11
+    },
+    {
+      "name": "isDockElementHidden",
+      "file": "src/client/00-prelude.js",
+      "line": 36
+    },
+    {
+      "name": "resolveWorkspaceFiles",
+      "file": "src/client/00-prelude.js",
+      "line": 58
+    },
+    {
+      "name": "ensureStyles",
+      "file": "src/client/01-constants.js",
+      "line": 59
+    },
+    {
+      "name": "pick",
+      "file": "src/client/03-lang.js",
+      "line": 3
+    },
+    {
+      "name": "mapLocaleToCanvasLang",
+      "file": "src/client/03-lang.js",
+      "line": 7
+    },
+    {
+      "name": "loadSavedLang",
+      "file": "src/client/03-lang.js",
+      "line": 13
+    },
+    {
+      "name": "readHostLocaleLang",
+      "file": "src/client/03-lang.js",
+      "line": 22
+    },
+    {
+      "name": "loadLang",
+      "file": "src/client/03-lang.js",
+      "line": 54
+    },
+    {
+      "name": "loadStarterCollapsed",
+      "file": "src/client/03-lang.js",
+      "line": 58
+    },
+    {
+      "name": "saveStarterCollapsed",
+      "file": "src/client/03-lang.js",
+      "line": 66
+    },
+    {
+      "name": "filterPresetEntries",
+      "file": "src/client/03-lang.js",
+      "line": 72
+    },
+    {
+      "name": "normalizeRefsUI",
+      "file": "src/client/05-comments.js",
+      "line": 6
+    },
+    {
+      "name": "commentPalette",
+      "file": "src/client/05-comments.js",
+      "line": 24
+    },
+    {
+      "name": "normalizeCommentsUI",
+      "file": "src/client/05-comments.js",
+      "line": 28
+    },
+    {
+      "name": "nodesInsideComment",
+      "file": "src/client/05-comments.js",
+      "line": 65
+    },
+    {
+      "name": "boundsForNodes",
+      "file": "src/client/05-comments.js",
+      "line": 80
+    },
+    {
+      "name": "refitCommentsAfterLayout",
+      "file": "src/client/05-comments.js",
+      "line": 109
+    },
+    {
+      "name": "commentHeaderScale",
+      "file": "src/client/05-comments.js",
+      "line": 122
+    },
+    {
+      "name": "resizeCommentBox",
+      "file": "src/client/05-comments.js",
+      "line": 130
+    },
+    {
+      "name": "mergeCommentsForDoc",
+      "file": "src/client/05-comments.js",
+      "line": 157
+    },
+    {
+      "name": "clampMenuPos",
+      "file": "src/client/05-comments.js",
+      "line": 285
+    },
+    {
+      "name": "cloneSelection",
+      "file": "src/client/05-comments.js",
+      "line": 300
+    },
+    {
+      "name": "nextSelectionOnNodeClick",
+      "file": "src/client/05-comments.js",
+      "line": 336
+    },
+    {
+      "name": "sanitizeOne",
+      "file": "src/client/05-comments.js",
+      "line": 175
+    },
+    {
+      "name": "prevMatchesSameSet",
+      "file": "src/client/05-comments.js",
+      "line": 187
+    },
+    {
+      "name": "socketCenterY",
+      "file": "src/client/06-run-state.js",
+      "line": 2
+    },
+    {
+      "name": "compatibleTargetsForWire",
+      "file": "src/client/06-run-state.js",
+      "line": 10
+    },
+    {
+      "name": "conditionVerdictSummary",
+      "file": "src/client/06-run-state.js",
+      "line": 20
+    },
+    {
+      "name": "entryRunButtonState",
+      "file": "src/client/06-run-state.js",
+      "line": 48
+    },
+    {
+      "name": "stopButtonState",
+      "file": "src/client/06-run-state.js",
+      "line": 114
+    },
+    {
+      "name": "deriveLeadStatuses",
+      "file": "src/client/06-run-state.js",
+      "line": 149
+    },
+    {
+      "name": "loopProgressDisplay",
+      "file": "src/client/06-run-state.js",
+      "line": 242
+    },
+    {
+      "name": "formatDurationMs",
+      "file": "src/client/07-run-summary.js",
+      "line": 3
+    },
+    {
+      "name": "buildRunSummaryView",
+      "file": "src/client/07-run-summary.js",
+      "line": 20
+    },
+    {
+      "name": "formatRunSummaryMarkdown",
+      "file": "src/client/07-run-summary.js",
+      "line": 188
+    },
+    {
+      "name": "statusLabel",
+      "file": "src/client/07-run-summary.js",
+      "line": 192
+    },
+    {
+      "name": "kindLabel",
+      "file": "src/client/07-run-summary.js",
+      "line": 204
+    },
+    {
+      "name": "esc",
+      "file": "src/client/07-run-summary.js",
+      "line": 205
+    },
+    {
+      "name": "isCustomBranches",
+      "file": "src/client/08-geometry.js",
+      "line": 2
+    },
+    {
+      "name": "conditionBranchesForUI",
+      "file": "src/client/08-geometry.js",
+      "line": 6
+    },
+    {
+      "name": "nodeHeight",
+      "file": "src/client/08-geometry.js",
+      "line": 24
+    },
+    {
+      "name": "outputSocketY",
+      "file": "src/client/08-geometry.js",
+      "line": 32
+    },
+    {
+      "name": "outputSocketX",
+      "file": "src/client/08-geometry.js",
+      "line": 43
+    },
+    {
+      "name": "inputSocketPos",
+      "file": "src/client/08-geometry.js",
+      "line": 54
+    },
+    {
+      "name": "findNearestInputSnap",
+      "file": "src/client/08-geometry.js",
+      "line": 63
+    },
+    {
+      "name": "outputSocketPos",
+      "file": "src/client/08-geometry.js",
+      "line": 81
+    },
+    {
+      "name": "edgeColorFor",
+      "file": "src/client/08-geometry.js",
+      "line": 96
+    },
+    {
+      "name": "defaultNodes",
+      "file": "src/client/08-geometry.js",
+      "line": 110
+    },
+    {
+      "name": "defaultEdges",
+      "file": "src/client/08-geometry.js",
+      "line": 118
+    },
+    {
+      "name": "ensureEntry",
+      "file": "src/client/08-geometry.js",
+      "line": 129
+    },
+    {
+      "name": "edgeKeyUI",
+      "file": "src/client/08-geometry.js",
+      "line": 150
+    },
+    {
+      "name": "normalizeMaxIterationsUI",
+      "file": "src/client/08-geometry.js",
+      "line": 154
+    },
+    {
+      "name": "forwardEdgesUI",
+      "file": "src/client/08-geometry.js",
+      "line": 161
+    },
+    {
+      "name": "loopMemberIdsUI",
+      "file": "src/client/08-geometry.js",
+      "line": 166
+    },
+    {
+      "name": "loopGroupsForUI",
+      "file": "src/client/08-geometry.js",
+      "line": 200
+    },
+    {
+      "name": "pruneInvalidLoopEdges",
+      "file": "src/client/08-geometry.js",
+      "line": 225
+    },
+    {
+      "name": "canLinkAsLoop",
+      "file": "src/client/08-geometry.js",
+      "line": 239
+    },
+    {
+      "name": "analyzeLoopSelection",
+      "file": "src/client/08-geometry.js",
+      "line": 257
+    },
+    {
+      "name": "loopEdgeArc",
+      "file": "src/client/08-geometry.js",
+      "line": 324
+    },
+    {
+      "name": "edgeCurve",
+      "file": "src/client/08-geometry.js",
+      "line": 413
+    },
+    {
+      "name": "edgePath",
+      "file": "src/client/08-geometry.js",
+      "line": 450
+    },
+    {
+      "name": "distanceToEdge",
+      "file": "src/client/08-geometry.js",
+      "line": 459
+    },
+    {
+      "name": "distanceToSegment",
+      "file": "src/client/08-geometry.js",
+      "line": 484
+    },
+    {
+      "name": "topoOrder",
+      "file": "src/client/08-geometry.js",
+      "line": 494
+    },
+    {
+      "name": "reachableFrom",
+      "file": "src/client/08-geometry.js",
+      "line": 516
+    },
+    {
+      "name": "classifyCanvasNodes",
+      "file": "src/client/08-geometry.js",
+      "line": 535
+    },
+    {
+      "name": "canvasActivityKey",
+      "file": "src/client/08-geometry.js",
+      "line": 612
+    },
+    {
+      "name": "soloLeadNodeIds",
+      "file": "src/client/08-geometry.js",
+      "line": 617
+    },
+    {
+      "name": "deadEndNodeIds",
+      "file": "src/client/08-geometry.js",
+      "line": 621
+    },
+    {
+      "name": "nodeActivityStyle",
+      "file": "src/client/08-geometry.js",
+      "line": 625
+    },
+    {
+      "name": "wouldCycle",
+      "file": "src/client/08-geometry.js",
+      "line": 641
+    },
+    {
+      "name": "layoutGraph",
+      "file": "src/client/08-geometry.js",
+      "line": 661
+    },
+    {
+      "name": "buildRoundedPath",
+      "file": "src/client/08-geometry.js",
+      "line": 349
+    },
+    {
+      "name": "builtinTemplates",
+      "file": "src/client/09-templates.js",
+      "line": 3
+    },
+    {
+      "name": "buildPlan",
+      "file": "src/client/10-plan.js",
+      "line": 3
+    },
+    {
+      "name": "isInactive",
+      "file": "src/client/10-plan.js",
+      "line": 13
+    },
+    {
+      "name": "loadCutMode",
+      "file": "src/client/11-storage.js",
+      "line": 2
+    },
+    {
+      "name": "saveCutMode",
+      "file": "src/client/11-storage.js",
+      "line": 10
+    },
+    {
+      "name": "loadEffectLevel",
+      "file": "src/client/11-storage.js",
+      "line": 16
+    },
+    {
+      "name": "saveEffectLevel",
+      "file": "src/client/11-storage.js",
+      "line": 28
+    },
+    {
+      "name": "nextEffectLevel",
+      "file": "src/client/11-storage.js",
+      "line": 34
+    },
+    {
+      "name": "loadMaxParallel",
+      "file": "src/client/11-storage.js",
+      "line": 39
+    },
+    {
+      "name": "saveMaxParallel",
+      "file": "src/client/11-storage.js",
+      "line": 47
+    },
+    {
+      "name": "nextMaxParallel",
+      "file": "src/client/11-storage.js",
+      "line": 53
+    },
+    {
+      "name": "normalizeShortcut",
+      "file": "src/client/11-storage.js",
+      "line": 59
+    },
+    {
+      "name": "formatShortcutFromEvent",
+      "file": "src/client/11-storage.js",
+      "line": 87
+    },
+    {
+      "name": "matchesShortcut",
+      "file": "src/client/11-storage.js",
+      "line": 108
+    },
+    {
+      "name": "applyShortcutBinding",
+      "file": "src/client/11-storage.js",
+      "line": 115
+    },
+    {
+      "name": "loadShortcuts",
+      "file": "src/client/11-storage.js",
+      "line": 131
+    },
+    {
+      "name": "saveShortcuts",
+      "file": "src/client/11-storage.js",
+      "line": 147
+    },
+    {
+      "name": "dropdownAlign",
+      "file": "src/client/11-storage.js",
+      "line": 154
+    },
+    {
+      "name": "zoomAroundPoint",
+      "file": "src/client/11-storage.js",
+      "line": 164
+    },
+    {
+      "name": "scrubZoom",
+      "file": "src/client/11-storage.js",
+      "line": 179
+    },
+    {
+      "name": "applyPanStep",
+      "file": "src/client/11-storage.js",
+      "line": 191
+    },
+    {
+      "name": "normalizeDirection",
+      "file": "src/client/11-storage.js",
+      "line": 200
+    },
+    {
+      "name": "loadDefaultDirection",
+      "file": "src/client/11-storage.js",
+      "line": 204
+    },
+    {
+      "name": "saveDefaultDirection",
+      "file": "src/client/11-storage.js",
+      "line": 212
+    },
+    {
+      "name": "loadPresets",
+      "file": "src/client/11-storage.js",
+      "line": 218
+    },
+    {
+      "name": "savePresets",
+      "file": "src/client/11-storage.js",
+      "line": 229
+    },
+    {
+      "name": "sanitizeSessionFileBaseUI",
+      "file": "src/client/11-storage.js",
+      "line": 249
+    },
+    {
+      "name": "extractCanvasJsonFromText",
+      "file": "src/client/11-storage.js",
+      "line": 261
+    },
+    {
+      "name": "storageKey",
+      "file": "src/client/11-storage.js",
+      "line": 317
+    },
+    {
+      "name": "loadDoc",
+      "file": "src/client/11-storage.js",
+      "line": 321
+    },
+    {
+      "name": "pruneSessionStorage",
+      "file": "src/client/11-storage.js",
+      "line": 339
+    },
+    {
+      "name": "saveDoc",
+      "file": "src/client/11-storage.js",
+      "line": 370
+    },
+    {
+      "name": "sessionFace",
+      "file": "src/client/11-storage.js",
+      "line": 395
+    },
+    {
+      "name": "isCanvasCandidate",
+      "file": "src/client/11-storage.js",
+      "line": 263
+    },
+    {
+      "name": "WorkflowCanvas",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 56
+    },
+    {
+      "name": "orderModelGroups",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 39
+    },
+    {
+      "name": "rank",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 41
+    },
+    {
+      "name": "modelProviderName",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 50
+    },
+    {
+      "name": "refreshPresets",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 167
+    },
+    {
+      "name": "sync",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 175
+    },
+    {
+      "name": "onStorage",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 176
+    },
+    {
+      "name": "onVis",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 179
+    },
+    {
+      "name": "syncLang",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 205
+    },
+    {
+      "name": "onStorage",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 210
+    },
+    {
+      "name": "toggleLang",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 238
+    },
+    {
+      "name": "flush",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 303
+    },
+    {
+      "name": "flushNow",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 324
+    },
+    {
+      "name": "planSig",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 345
+    },
+    {
+      "name": "flattenModelGroups",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 380
+    },
+    {
+      "name": "fetchRemoteModelCatalog",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 399
+    },
+    {
+      "name": "isAlive",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 432
+    },
+    {
+      "name": "applySnap",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 443
+    },
+    {
+      "name": "onDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 507
+    },
+    {
+      "name": "serializeWireComments",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 517
+    },
+    {
+      "name": "pushPlan",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 526
+    },
+    {
+      "name": "runFromEntry",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 590
+    },
+    {
+      "name": "stopWorkflow",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 658
+    },
+    {
+      "name": "resolveRemoteSubagents",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 665
+    },
+    {
+      "name": "stopSingleNode",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 759
+    },
+    {
+      "name": "onSnapshot",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 832
+    },
+    {
+      "name": "flash",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 849
+    },
+    {
+      "name": "snapshotStaleCatalog",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 858
+    },
+    {
+      "name": "readCatalog",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 878
+    },
+    {
+      "name": "shallowEqualStatus",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 952
+    },
+    {
+      "name": "shallowEqualRuns",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 961
+    },
+    {
+      "name": "read",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 972
+    },
+    {
+      "name": "stop",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 978
+    },
+    {
+      "name": "readIfVisible",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 981
+    },
+    {
+      "name": "onSnapshot",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 989
+    },
+    {
+      "name": "commitView",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1012
+    },
+    {
+      "name": "absorbScroll",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1024
+    },
+    {
+      "name": "findScrollableChild",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1033
+    },
+    {
+      "name": "onWheel",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1048
+    },
+    {
+      "name": "pointTo",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1070
+    },
+    {
+      "name": "centerOn",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1080
+    },
+    {
+      "name": "viewportCenterWorld",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1096
+    },
+    {
+      "name": "focusLead",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1107
+    },
+    {
+      "name": "focusNode",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1113
+    },
+    {
+      "name": "onZoomPillDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1121
+    },
+    {
+      "name": "onMove",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1133
+    },
+    {
+      "name": "onUp",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1142
+    },
+    {
+      "name": "onBlurScrub",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1150
+    },
+    {
+      "name": "fitView",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1160
+    },
+    {
+      "name": "pushSnapshot",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1227
+    },
+    {
+      "name": "undo",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1238
+    },
+    {
+      "name": "redo",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1263
+    },
+    {
+      "name": "openRun",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1288
+    },
+    {
+      "name": "openNodeSession",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1301
+    },
+    {
+      "name": "addNode",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1322
+    },
+    {
+      "name": "deleteEdgeById",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1382
+    },
+    {
+      "name": "openLoopEditor",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1392
+    },
+    {
+      "name": "updateLoopMaxIterations",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1398
+    },
+    {
+      "name": "createLoopFromSelection",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1407
+    },
+    {
+      "name": "insertNodeOnEdge",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1505
+    },
+    {
+      "name": "updateNode",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1554
+    },
+    {
+      "name": "deleteNode",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1573
+    },
+    {
+      "name": "deleteSelected",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1587
+    },
+    {
+      "name": "duplicateSelected",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1618
+    },
+    {
+      "name": "autoLayout",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1628
+    },
+    {
+      "name": "toggleDirection",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1642
+    },
+    {
+      "name": "clearCanvas",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1659
+    },
+    {
+      "name": "copyTextToClipboard",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1687
+    },
+    {
+      "name": "fallbackCopy",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1688
+    },
+    {
+      "name": "exportToClipboard",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1712
+    },
+    {
+      "name": "copyRunSummary",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1727
+    },
+    {
+      "name": "addComment",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1733
+    },
+    {
+      "name": "addCommentSmart",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1778
+    },
+    {
+      "name": "updateComment",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1798
+    },
+    {
+      "name": "deleteComment",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1803
+    },
+    {
+      "name": "duplicateComment",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1813
+    },
+    {
+      "name": "onCommentHeaderDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1828
+    },
+    {
+      "name": "onCommentResizeDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1872
+    },
+    {
+      "name": "onCommentContextMenu",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1900
+    },
+    {
+      "name": "openAddMenuAtCursor",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1922
+    },
+    {
+      "name": "onNodeDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1946
+    },
+    {
+      "name": "onNodeContextMenu",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1988
+    },
+    {
+      "name": "addNodeRef",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2011
+    },
+    {
+      "name": "updateNodeRef",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2018
+    },
+    {
+      "name": "removeNodeRef",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2024
+    },
+    {
+      "name": "addConditionBranch",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2031
+    },
+    {
+      "name": "renameConditionBranch",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2050
+    },
+    {
+      "name": "removeConditionBranch",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2061
+    },
+    {
+      "name": "onOutputDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2075
+    },
+    {
+      "name": "tryAddEdge",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2089
+    },
+    {
+      "name": "onOutputUp",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2126
+    },
+    {
+      "name": "onInputDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2139
+    },
+    {
+      "name": "onInputUp",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2182
+    },
+    {
+      "name": "inside",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2195
+    },
+    {
+      "name": "isEditable",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2199
+    },
+    {
+      "name": "onDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2204
+    },
+    {
+      "name": "onAuxClick",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2215
+    },
+    {
+      "name": "onKeyDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2218
+    },
+    {
+      "name": "onKeyUp",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2225
+    },
+    {
+      "name": "onBlur",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2231
+    },
+    {
+      "name": "isEditable",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2272
+    },
+    {
+      "name": "onKey",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2277
+    },
+    {
+      "name": "cancelRaf",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2414
+    },
+    {
+      "name": "move",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2419
+    },
+    {
+      "name": "up",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2435
+    },
+    {
+      "name": "cancelDrag",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2442
+    },
+    {
+      "name": "onCanvasDown",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2470
+    },
+    {
+      "name": "onCanvasMove",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2502
+    },
+    {
+      "name": "onCanvasUp",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2627
+    },
+    {
+      "name": "savePresetNow",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2766
+    },
+    {
+      "name": "applyCanvasDoc",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2799
+    },
+    {
+      "name": "matchesDrop",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2941
+    },
+    {
+      "name": "keyOf",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2946
+    },
+    {
+      "name": "isPaneVisible",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3046
+    },
+    {
+      "name": "statFingerprint",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3054
+    },
+    {
+      "name": "readFirstMatch",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3060
+    },
+    {
+      "name": "schedule",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3106
+    },
+    {
+      "name": "tick",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3114
+    },
+    {
+      "name": "wake",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3211
+    },
+    {
+      "name": "importFromClipboard",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3262
+    },
+    {
+      "name": "finish",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3263
+    },
+    {
+      "name": "applyPreset",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3282
+    },
+    {
+      "name": "applyTemplate",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3325
+    },
+    {
+      "name": "deletePreset",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3350
+    },
+    {
+      "name": "toggleEnabled",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3359
+    },
+    {
+      "name": "modelValue",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3366
+    },
+    {
+      "name": "modelEntry",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3367
+    },
+    {
+      "name": "mainModelEntry",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3375
+    },
+    {
+      "name": "reasoningEntry",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3382
+    },
+    {
+      "name": "reasoningPolicy",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3387
+    },
+    {
+      "name": "modelLabel",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3396
+    },
+    {
+      "name": "reasoningOptions",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3401
+    },
+    {
+      "name": "scopeToggle",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3412
+    },
+    {
+      "name": "fallbackControl",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3422
+    },
+    {
+      "name": "memoryToggle",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3469
+    },
+    {
+      "name": "reasoningControl",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3536
+    },
+    {
+      "name": "labelOf",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3547
+    },
+    {
+      "name": "modelControl",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3591
+    },
+    {
+      "name": "fxName",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3673
+    },
+    {
+      "name": "inPriority",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3685
+    },
+    {
+      "name": "summaryById",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3765
+    },
+    {
+      "name": "renderBand",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3970
+    },
+    {
+      "name": "hitTest",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 4167
+    },
+    {
+      "name": "refsControlBtn",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 4182
+    },
+    {
+      "name": "refsPopoverEl",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 4206
+    },
+    {
+      "name": "stVisual",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 4679
+    },
+    {
+      "name": "menuRow",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 5030
+    },
+    {
+      "name": "commitLoopDraft",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 5627
+    },
+    {
+      "name": "renderNodeStopBtn",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 6057
+    },
+    {
+      "name": "descendants",
+      "file": "test/client.test.mjs",
+      "line": 194
+    },
+    {
+      "name": "rnd",
+      "file": "test/client.test.mjs",
+      "line": 343
+    },
+    {
+      "name": "collectComments",
+      "file": "test/client.test.mjs",
+      "line": 1435
+    },
+    {
+      "name": "findByAttr",
+      "file": "test/client.test.mjs",
+      "line": 1638
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 1808
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 1873
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 1880
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 1940
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 1947
+    },
+    {
+      "name": "run",
+      "file": "test/client.test.mjs",
+      "line": 2021
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2058
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2065
+    },
+    {
+      "name": "render",
+      "file": "test/client.test.mjs",
+      "line": 2071
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2111
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2118
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2149
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2156
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2187
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2194
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2232
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2239
+    },
+    {
+      "name": "render",
+      "file": "test/client.test.mjs",
+      "line": 2245
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2282
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2289
+    },
+    {
+      "name": "render",
+      "file": "test/client.test.mjs",
+      "line": 2295
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2343
+    },
+    {
+      "name": "textOf",
+      "file": "test/client.test.mjs",
+      "line": 2350
+    },
+    {
+      "name": "render",
+      "file": "test/client.test.mjs",
+      "line": 2356
+    },
+    {
+      "name": "all",
+      "file": "test/client.test.mjs",
+      "line": 2398
+    },
+    {
+      "name": "turnEvents",
+      "file": "test/delivery.test.mjs",
+      "line": 17
+    },
+    {
+      "name": "liveFrom",
+      "file": "test/delivery.test.mjs",
+      "line": 28
+    },
+    {
+      "name": "withRun",
+      "file": "test/delivery.test.mjs",
+      "line": 36
+    },
+    {
+      "name": "readRun",
+      "file": "test/delivery.test.mjs",
+      "line": 51
+    },
+    {
+      "name": "pending",
+      "file": "test/delivery.test.mjs",
+      "line": 55
+    },
+    {
+      "name": "delay",
+      "file": "test/executor.test.mjs",
+      "line": 341
+    },
+    {
+      "name": "run",
+      "file": "test/executor.test.mjs",
+      "line": 713
+    },
+    {
+      "name": "delay",
+      "file": "test/executor.test.mjs",
+      "line": 864
+    },
+    {
+      "name": "checkSchemaKeys",
+      "file": "test/executor.test.mjs",
+      "line": 1172
+    },
+    {
+      "name": "WorkflowCanvas",
+      "file": "test/helpers.mjs",
+      "line": 9
+    },
+    {
+      "name": "loadClientTestExports",
+      "file": "test/helpers.mjs",
+      "line": 12
+    },
+    {
+      "name": "withTempDir",
+      "file": "test/helpers.mjs",
+      "line": 76
+    },
+    {
+      "name": "promptTextOf",
+      "file": "test/loops.test.mjs",
+      "line": 739
+    },
+    {
+      "name": "projectNode",
+      "file": "test/parity.test.mjs",
+      "line": 151
+    },
+    {
+      "name": "projectEdge",
+      "file": "test/parity.test.mjs",
+      "line": 161
+    },
+    {
+      "name": "normTplNode",
+      "file": "test/parity.test.mjs",
+      "line": 192
+    },
+    {
+      "name": "normTplEdge",
+      "file": "test/parity.test.mjs",
+      "line": 201
+    },
+    {
+      "name": "pauseFresh",
+      "file": "test/tools.test.mjs",
+      "line": 1301
+    }
+  ],
+  "tests": [
+    {
+      "name": "wouldCycle blocks cycles and edges pointing into entry Lead",
+      "file": "test/client.test.mjs",
+      "line": 10
+    },
+    {
+      "name": "soloLeadNodeIds skips blank-role solo chained Leads while keeping role-bearing or subagent-fed Leads active",
+      "file": "test/client.test.mjs",
+      "line": 23
+    },
+    {
+      "name": "layoutGraph lays out DAG columns cleanly without overlapping nodes",
+      "file": "test/client.test.mjs",
+      "line": 64
+    },
+    {
+      "name": "builtinTemplates returns valid acyclic templates and buildPlan accepts blank task",
+      "file": "test/client.test.mjs",
+      "line": 87
+    },
+    {
+      "name": "deadEndNodeIds warns on unlinked agents before/beside a Lead, but not on terminal agents after a Lead",
+      "file": "test/client.test.mjs",
+      "line": 110
+    },
+    {
+      "name": "no-outgoing warnings survive sequential cuts without disabling legal terminal agents",
+      "file": "test/client.test.mjs",
+      "line": 142
+    },
+    {
+      "name": "inactive Leads block descendants but independent paths and role-bearing Lead stages remain valid",
+      "file": "test/client.test.mjs",
+      "line": 163
+    },
+    {
+      "name": "inactive border stays dashed over selection, warning and historical run borders",
+      "file": "test/client.test.mjs",
+      "line": 182
+    },
+    {
+      "name": "rendered warning and inactive cards agree in zh/en, lr/tb, enabled and disabled canvases",
+      "file": "test/client.test.mjs",
+      "line": 193
+    },
+    {
+      "name": "entry -> agent -> agent always renders the original yellow no-outgoing badge and dashed terminal border",
+      "file": "test/client.test.mjs",
+      "line": 233
+    },
+    {
+      "name": "terminal and skipped no-outgoing nodes use identical yellow badges, not two status styles",
+      "file": "test/client.test.mjs",
+      "line": 278
+    },
+    {
+      "name": "buildPlan rejects raw forward cycles before inactive-node filtering",
+      "file": "test/client.test.mjs",
+      "line": 300
+    },
+    {
+      "name": "buildPlan reports loops broken only by inactive Lead barriers, never silently drops them",
+      "file": "test/client.test.mjs",
+      "line": 308
+    },
+    {
+      "name": "classification cache ignores geometry but invalidates roles, kinds, endpoints and loops",
+      "file": "test/client.test.mjs",
+      "line": 316
+    },
+    {
+      "name": "Lead ancestry bitsets support many Leads, preserve terminals and prune long chains",
+      "file": "test/client.test.mjs",
+      "line": 327
+    },
+    {
+      "name": "optimized Lead ancestry matches independent full ancestor walks on seeded DAGs",
+      "file": "test/client.test.mjs",
+      "line": 341
+    },
+    {
+      "name": "yellow warnings retain pruned runtime state and never claim a skipped node will execute",
+      "file": "test/client.test.mjs",
+      "line": 371
+    },
+    {
+      "name": "buildPlan rejects overlapping/non-condition loops, dead loop islands peel cleanly, and null/duplicate nodes never crash",
+      "file": "test/client.test.mjs",
+      "line": 391
+    },
+    {
+      "name": "findNearestInputSnap magnetically captures nearby input sockets in lr/tb and ignores self or entry Lead",
+      "file": "test/client.test.mjs",
+      "line": 461
+    },
+    {
+      "name": "nextEffectLevel cycles minimal -> standard -> vivid -> minimal",
+      "file": "test/client.test.mjs",
+      "line": 488
+    },
+    {
+      "name": "nextMaxParallel cycles 1 -> 2 -> 4 -> 6 -> 8 -> 1 and buildPlan carries maxParallel",
+      "file": "test/client.test.mjs",
+      "line": 494
+    },
+    {
+      "name": "zoomAroundPoint keeps the content point under cursor pinned across rapid ticks",
+      "file": "test/client.test.mjs",
+      "line": 508
+    },
+    {
+      "name": "scrubZoom scales smoothly right/left around viewport center and stays clamped",
+      "file": "test/client.test.mjs",
+      "line": 534
+    },
+    {
+      "name": "vivid edge glow does not use an objectBoundingBox SVG filter (which clips horizontal edges to 0px)",
+      "file": "test/client.test.mjs",
+      "line": 551
+    },
+    {
+      "name": "condition template, switch/case branches, edgeCurve geometry, and buildPlan preserve kind and branches",
+      "file": "test/client.test.mjs",
+      "line": 563
+    },
+    {
+      "name": "dropdownAlign flips to left-anchored when trigger wraps to the left edge of the pane",
+      "file": "test/client.test.mjs",
+      "line": 623
+    },
+    {
+      "name": "compatibleTargetsForWire allows Lead -> Lead stage chains as well as Subagent/Condition targets",
+      "file": "test/client.test.mjs",
+      "line": 631
+    },
+    {
+      "name": "conditionVerdictSummary formats matched, unmatched, and failed verdicts in zh/en",
+      "file": "test/client.test.mjs",
+      "line": 642
+    },
+    {
+      "name": "entryRunButtonState covers ready, disabled (off/empty), running, and waitingLead states",
+      "file": "test/client.test.mjs",
+      "line": 658
+    },
+    {
+      "name": "popup surfaces do not hardcode dark hex fallbacks and explicitly inherit theme foreground color",
+      "file": "test/client.test.mjs",
+      "line": 693
+    },
+    {
+      "name": "vertical (tb) layout stacks layers top-to-bottom and connects bottom-to-top curves",
+      "file": "test/client.test.mjs",
+      "line": 701
+    },
+    {
+      "name": "buildPlan normalizes and serializes global and per-node refs",
+      "file": "test/client.test.mjs",
+      "line": 741
+    },
+    {
+      "name": "clampMenuPos keeps context menus inside canvas bounds and flips near right/bottom edges",
+      "file": "test/client.test.mjs",
+      "line": 755
+    },
+    {
+      "name": "cloneSelection duplicates selected nodes together with internal edges (including type & branch)",
+      "file": "test/client.test.mjs",
+      "line": 767
+    },
+    {
+      "name": "configurable shortcuts default duplicate to Shift+D, match KeyboardEvents, and clear conflicts",
+      "file": "test/client.test.mjs",
+      "line": 796
+    },
+    {
+      "name": "nextSelectionOnNodeClick supports Shift/Ctrl additive toggle and normal single-click",
+      "file": "test/client.test.mjs",
+      "line": 821
+    },
+    {
+      "name": "controlled loop helpers: membership, validation, multi-select analysis, bypass arc, buildPlan & cloneSelection",
+      "file": "test/client.test.mjs",
+      "line": 839
+    },
+    {
+      "name": "applyPanStep + zoomAroundPoint compose cleanly without viewport snap-back (#10)",
+      "file": "test/client.test.mjs",
+      "line": 935
+    },
+    {
+      "name": "default direction persistence (#9) and preset change event dispatch (#12)",
+      "file": "test/client.test.mjs",
+      "line": 963
+    },
+    {
+      "name": "stopButtonState & deriveLeadStatuses unlock waitingLead cleanly on halted (#11 & #13)",
+      "file": "test/client.test.mjs",
+      "line": 996
+    },
+    {
+      "name": "analyzeLoopSelection rejects full-graph overlap & layoutGraph(lr) spaces tall condition nodes without overlap",
+      "file": "test/client.test.mjs",
+      "line": 1052
+    },
+    {
+      "name": "formatDurationMs, buildRunSummaryView & formatRunSummaryMarkdown cover v1.6 summary and legacy .run.json",
+      "file": "test/client.test.mjs",
+      "line": 1096
+    },
+    {
+      "name": "pruneSessionStorage evicts oldest session canvas docs while preserving reserved settings keys and keepKey",
+      "file": "test/client.test.mjs",
+      "line": 1234
+    },
+    {
+      "name": "isDockElementHidden detects collapsed DSH right sidebar (aria-hidden/inert even when offsetParent !== null)",
+      "file": "test/client.test.mjs",
+      "line": 1276
+    },
+    {
+      "name": "client hardening: null/blank defaults, Windows reserved id sanitizer, multi-object clipboard extraction, and legacy summary runs/reason",
+      "file": "test/client.test.mjs",
+      "line": 1310
+    },
+    {
+      "name": "comment box helpers: normalizeCommentsUI, geometric membership, layout refit, header zoom scale & WorkflowCanvas render (#15)",
+      "file": "test/client.test.mjs",
+      "line": 1356
+    },
+    {
+      "name": "loopProgressDisplay & WorkflowCanvas unify round/retry/exhausted progress across pill, badge & summary (#17)",
+      "file": "test/client.test.mjs",
+      "line": 1504
+    },
+    {
+      "name": "interaction matrix (UI): comment frame wrapping loop & condition nodes survives lr <-> tb auto-layout refit and plan serialization",
+      "file": "test/client.test.mjs",
+      "line": 1676
+    },
+    {
+      "name": "authoritative idle runState never re-locks deriveLeadStatuses or entryRunButtonState into Awaiting Lead",
+      "file": "test/client.test.mjs",
+      "line": 1715
+    },
+    {
+      "name": "loadLang auto-detects DSH locale service, falls back to zh/en mapping, and respects manual localStorage override",
+      "file": "test/client.test.mjs",
+      "line": 1766
+    },
+    {
+      "name": "user-stopped nodes display Stopped (not Failed) and condition cards omit redundant green verdict chip when matched",
+      "file": "test/client.test.mjs",
+      "line": 1872
+    },
+    {
+      "name": "stale stoppedByUserIds from Run #1 never masks Run #2 running node, stopped condition returns null verdict, and EN markdown uses Stopped",
+      "file": "test/client.test.mjs",
+      "line": 1939
+    },
+    {
+      "name": "deriveLeadStatuses maps terminal-Lead delivery states",
+      "file": "test/client.test.mjs",
+      "line": 2002
+    },
+    {
+      "name": "entryRunButtonState waits for the reply while a terminal-Lead delivery is pending",
+      "file": "test/client.test.mjs",
+      "line": 2042
+    },
+    {
+      "name": "terminal-Lead delivery renders 交付中 without any stop control, then settles by outcome",
+      "file": "test/client.test.mjs",
+      "line": 2057
+    },
+    {
+      "name": "a terminal run settles stale running node status and hides its stop control",
+      "file": "test/client.test.mjs",
+      "line": 2110
+    },
+    {
+      "name": "an unset node model renders the default (same as main chat) label",
+      "file": "test/client.test.mjs",
+      "line": 2148
+    },
+    {
+      "name": "default-model nodes take reasoning levels from the main chat model",
+      "file": "test/client.test.mjs",
+      "line": 2186
+    },
+    {
+      "name": "DeepSeek default-model nodes hide the off reasoning level like the main chat",
+      "file": "test/client.test.mjs",
+      "line": 2231
+    },
+    {
+      "name": "explicit models show their declared default reasoning effort instead of a generic default",
+      "file": "test/client.test.mjs",
+      "line": 2281
+    },
+    {
+      "name": "node model menu mirrors DSH provider labels, casing and ordering",
+      "file": "test/client.test.mjs",
+      "line": 2327
+    },
+    {
+      "name": "provider headers re-localize on locale switch without refetching the model catalog",
+      "file": "test/client.test.mjs",
+      "line": 2342
+    },
+    {
+      "name": "a selected comment box renders the same selection highlight style as nodes",
+      "file": "test/client.test.mjs",
+      "line": 2389
+    },
+    {
+      "name": "classifyTurnEnd maps turn reasons to delivery states",
+      "file": "test/delivery.test.mjs",
+      "line": 59
+    },
+    {
+      "name": "finalizeDelivery writes delivered for a completed turn with text",
+      "file": "test/delivery.test.mjs",
+      "line": 71
+    },
+    {
+      "name": "finalizeDelivery extends the Run Summary total and terminal Lead duration by the delivery wait",
+      "file": "test/delivery.test.mjs",
+      "line": 86
+    },
+    {
+      "name": "concurrent finalizers extend the summary only once",
+      "file": "test/delivery.test.mjs",
+      "line": 115
+    },
+    {
+      "name": "a stale pending marker is cleared without double-extending an already-final summary",
+      "file": "test/delivery.test.mjs",
+      "line": 145
+    },
+    {
+      "name": "adoptPendingDelivery keeps the pending map LRU-bounded",
+      "file": "test/delivery.test.mjs",
+      "line": 173
+    },
+    {
+      "name": "patchRunState refuses to write into a newer run",
+      "file": "test/delivery.test.mjs",
+      "line": 187
+    },
+    {
+      "name": "finalizeDelivery records aborted, failed, incomplete and empty outcomes",
+      "file": "test/delivery.test.mjs",
+      "line": 208
+    },
+    {
+      "name": "finalizeDelivery marks unknown when no turn/end is visible",
+      "file": "test/delivery.test.mjs",
+      "line": 228
+    },
+    {
+      "name": "recovery leaves an open turn pending instead of guessing unknown",
+      "file": "test/delivery.test.mjs",
+      "line": 241
+    },
+    {
+      "name": "recovery settles an open turn once the root Agent is known idle",
+      "file": "test/delivery.test.mjs",
+      "line": 257
+    },
+    {
+      "name": "finalizeDelivery keeps the pending marker when .run.json cannot be patched",
+      "file": "test/delivery.test.mjs",
+      "line": 273
+    },
+    {
+      "name": "a failed .run.json patch retries once and settles the delivery",
+      "file": "test/delivery.test.mjs",
+      "line": 285
+    },
+    {
+      "name": "recoverDeliveries finalizes a pending delivery from the persisted log after restart",
+      "file": "test/delivery.test.mjs",
+      "line": 306
+    },
+    {
+      "name": "recoverDeliveries extends the summary using the persisted turn/end time, not recovery time",
+      "file": "test/delivery.test.mjs",
+      "line": 326
+    },
+    {
+      "name": "recoverDeliveries leaves a still-running root Agent pending",
+      "file": "test/delivery.test.mjs",
+      "line": 359
+    },
+    {
+      "name": "recoverPendingDeliveryForSession adopts a pending marker from .run.json after restart",
+      "file": "test/delivery.test.mjs",
+      "line": 375
+    },
+    {
+      "name": "recoverPendingDeliveryForSession keeps the marker while the root turn still runs",
+      "file": "test/delivery.test.mjs",
+      "line": 398
+    },
+    {
+      "name": "recoverPendingDeliveryForSession never downgrades a newer in-memory marker",
+      "file": "test/delivery.test.mjs",
+      "line": 418
+    },
+    {
+      "name": "withoutEntry strips the entry Lead",
+      "file": "test/executor.test.mjs",
+      "line": 9
+    },
+    {
+      "name": "normalizeCanvas adds an entry Lead and a stripped plan keeps it out",
+      "file": "test/executor.test.mjs",
+      "line": 17
+    },
+    {
+      "name": "briefFor injects the task into a first-layer node, not a phantom Lead",
+      "file": "test/executor.test.mjs",
+      "line": 28
+    },
+    {
+      "name": "briefFor passes upstream results downstream",
+      "file": "test/executor.test.mjs",
+      "line": 40
+    },
+    {
+      "name": "orderNodes yields a topological order and rejects cycles",
+      "file": "test/executor.test.mjs",
+      "line": 57
+    },
+    {
+      "name": "upstreamOf drops the entry Lead edge",
+      "file": "test/executor.test.mjs",
+      "line": 72
+    },
+    {
+      "name": "downstreamLabels names what a node feeds",
+      "file": "test/executor.test.mjs",
+      "line": 80
+    },
+    {
+      "name": "a generate-shaped plan runs without task loss or a redundant Lead pause",
+      "file": "test/executor.test.mjs",
+      "line": 94
+    },
+    {
+      "name": "applyPatch allows wiring new branches from entry Lead and reports removed edges",
+      "file": "test/executor.test.mjs",
+      "line": 126
+    },
+    {
+      "name": "structured edge automatically requests outputSchema even when node.structured is omitted",
+      "file": "test/executor.test.mjs",
+      "line": 157
+    },
+    {
+      "name": "executePlan supports task override and reset across paused Lead runs",
+      "file": "test/executor.test.mjs",
+      "line": 201
+    },
+    {
+      "name": "session-ref continues upstream session on repeated runs",
+      "file": "test/executor.test.mjs",
+      "line": 252
+    },
+    {
+      "name": "failed subagent is reported in failed list and warns downstream prompt",
+      "file": "test/executor.test.mjs",
+      "line": 292
+    },
+    {
+      "name": "inspectPlan returns empty snapshot for unknown session",
+      "file": "test/executor.test.mjs",
+      "line": 331
+    },
+    {
+      "name": "executePlan starts newly unblocked children immediately without waiting for slow siblings",
+      "file": "test/executor.test.mjs",
+      "line": 339
+    },
+    {
+      "name": "normalizeCanvas promotes hand-authored root Lead and auto-wires missing lead edges",
+      "file": "test/executor.test.mjs",
+      "line": 384
+    },
+    {
+      "name": "analyzeCanvasWarnings flags dead-end subagents when a downstream Lead exists",
+      "file": "test/executor.test.mjs",
+      "line": 412
+    },
+    {
+      "name": "briefFor forbids process monologue and requires incomplete delivery marker",
+      "file": "test/executor.test.mjs",
+      "line": 453
+    },
+    {
+      "name": "executePlan stops immediately on AbortSignal without launching downstream nodes",
+      "file": "test/executor.test.mjs",
+      "line": 463
+    },
+    {
+      "name": "applyPatch clears structured flag when structured edge is removed and updates task",
+      "file": "test/executor.test.mjs",
+      "line": 502
+    },
+    {
+      "name": "normalizeCanvas deduplicates duplicate node ids so DAG stays valid",
+      "file": "test/executor.test.mjs",
+      "line": 524
+    },
+    {
+      "name": "executePlan flags subagents that return empty prose without structured output",
+      "file": "test/executor.test.mjs",
+      "line": 538
+    },
+    {
+      "name": "terminal Lead finishes directly with status done and finalLead without redundant callback",
+      "file": "test/executor.test.mjs",
+      "line": 578
+    },
+    {
+      "name": "solo chained Leads and dead-end subagents are warned and skipped cleanly at run time",
+      "file": "test/executor.test.mjs",
+      "line": 622
+    },
+    {
+      "name": "runtime condition pruning cannot traverse skipped Leads, including judge failure fallback",
+      "file": "test/executor.test.mjs",
+      "line": 666
+    },
+    {
+      "name": "effective graph rejects loops crossing inactive Leads before spawning",
+      "file": "test/executor.test.mjs",
+      "line": 686
+    },
+    {
+      "name": "inactive Lead descendants never spawn, alternative paths and role-bearing gates still execute",
+      "file": "test/executor.test.mjs",
+      "line": 696
+    },
+    {
+      "name": "clearMemory forgets saved keepSession child sessions and active context prompts memory confirmation",
+      "file": "test/executor.test.mjs",
+      "line": 738
+    },
+    {
+      "name": "executePlan circuit-breaks before launching downstream waves on permission/sandbox failure",
+      "file": "test/executor.test.mjs",
+      "line": 791
+    },
+    {
+      "name": "memoryChildId pins a specific past session and temporary keepSession=false runs preserve saved memory",
+      "file": "test/executor.test.mjs",
+      "line": 830
+    },
+    {
+      "name": "executePlan honors configurable maxParallel limit from plan or args",
+      "file": "test/executor.test.mjs",
+      "line": 861
+    },
+    {
+      "name": "retryFailed and fromNodes reuse succeeded nodes and re-run only failed/target nodes plus downstream",
+      "file": "test/executor.test.mjs",
+      "line": 894
+    },
+    {
+      "name": "parseConditionDecision parses structured, JSON prose, binary, and multi-way switch/case verdicts",
+      "file": "test/executor.test.mjs",
+      "line": 952
+    },
+    {
+      "name": "condition node routes true/false branches, prunes unchosen path, and converges cleanly into Lead",
+      "file": "test/executor.test.mjs",
+      "line": 976
+    },
+    {
+      "name": "upstream failure feeding a condition node routes to false branch instead of halting",
+      "file": "test/executor.test.mjs",
+      "line": 1049
+    },
+    {
+      "name": "switch/case condition node routes 3+ named branches and blocks ancestor side session-ref bypass",
+      "file": "test/executor.test.mjs",
+      "line": 1109
+    },
+    {
+      "name": "condition node handles multiMatch parallel branches and zero-match full skip cleanly",
+      "file": "test/executor.test.mjs",
+      "line": 1197
+    },
+    {
+      "name": "failed condition node never guesses a branch, hands off to nearest Lead or halts, and recovers via retryFailed",
+      "file": "test/executor.test.mjs",
+      "line": 1305
+    },
+    {
+      "name": "executePlan publishes live run-state telemetry (.run.json) with condition verdicts and pruned nodes",
+      "file": "test/executor.test.mjs",
+      "line": 1396
+    },
+    {
+      "name": "terminal Lead publishes a pending delivery pinned to the root turn",
+      "file": "test/executor.test.mjs",
+      "line": 1466
+    },
+    {
+      "name": "briefFor, normalizeCanvas, and applyPatch inject and preserve global and per-node refs",
+      "file": "test/executor.test.mjs",
+      "line": 1516
+    },
+    {
+      "name": "Lead -> Lead stage chains execute with zero subagents and pass leadResult downstream",
+      "file": "test/executor.test.mjs",
+      "line": 1554
+    },
+    {
+      "name": "condition node auto-retries without outputSchema on provider error and exposes real error without misleading fallback wording",
+      "file": "test/executor.test.mjs",
+      "line": 1623
+    },
+    {
+      "name": "read-only nodes retry once on transient 503/429 while writable standard agents never auto-retry and AbortSignal cancels backoff",
+      "file": "test/executor.test.mjs",
+      "line": 1715
+    },
+    {
+      "name": "executePlan rejects concurrent re-entrant runs on the same session and safeSessionFileBase sanitizes unsafe ids",
+      "file": "test/executor.test.mjs",
+      "line": 1819
+    },
+    {
+      "name": "a rejected canvas_workflow call preserves a pending terminal-Lead delivery marker",
+      "file": "test/executor.test.mjs",
+      "line": 1871
+    },
+    {
+      "name": "DSH 0.2.2 SubagentResult: extracts diagnostic field and rescues strict JSON when activation rewrites completed -> error",
+      "file": "test/executor.test.mjs",
+      "line": 1892
+    },
+    {
+      "name": "CJK binary condition fallback, multi-JSON prose extraction, and surrogate-safe clipSafeSlice",
+      "file": "test/executor.test.mjs",
+      "line": 1988
+    },
+    {
+      "name": "structured standard node 1-shot JSON rescue, noSchema guard on writable/max-tokens, and session-ref single-run cold fallback",
+      "file": "test/executor.test.mjs",
+      "line": 2018
+    },
+    {
+      "name": "retryFailed inherits overridden effectiveTask, isolates cache on explicit task change, and propagates global constraints to downstream nodes",
+      "file": "test/executor.test.mjs",
+      "line": 2253
+    },
+    {
+      "name": "stopping a condition node without downstream Lead keeps parallel siblings running and marks decision.stopped without halting",
+      "file": "test/executor.test.mjs",
+      "line": 2447
+    },
+    {
+      "name": "stopping one branch of a diamond fan-in keeps convergent downstream runnable via surviving sibling",
+      "file": "test/executor.test.mjs",
+      "line": 2520
+    },
+    {
+      "name": "editing canvas plan.task invalidates retryFailed cache instead of inheriting stale priorEffectiveTask",
+      "file": "test/executor.test.mjs",
+      "line": 2585
+    },
+    {
+      "name": "controlled loop retries with feedback & warm session reuse, isolates bypass nodes, and exits on pass",
+      "file": "test/loops.test.mjs",
+      "line": 8
+    },
+    {
+      "name": "loop exhaustion stops at maxIterations, drops crashed warm session, and hands off history to Lead",
+      "file": "test/loops.test.mjs",
+      "line": 80
+    },
+    {
+      "name": "loop targeting a Lead passes loopFeedback via need-lead and crossing loops are rejected",
+      "file": "test/loops.test.mjs",
+      "line": 136
+    },
+    {
+      "name": "loop retry un-prunes outside branch pruned by an inner condition on round 1",
+      "file": "test/loops.test.mjs",
+      "line": 236
+    },
+    {
+      "name": "loop retry un-prune BFS skips outside blockedEdges and never wakes rejected outside branch",
+      "file": "test/loops.test.mjs",
+      "line": 305
+    },
+    {
+      "name": "loop progress telemetry (#17): emits Round 1 progress, exhaustion flag, canvas_workflow loops, and retains final counts on abort",
+      "file": "test/loops.test.mjs",
+      "line": 371
+    },
+    {
+      "name": "interaction matrix: in-flight condition cancel -> retryFailed leaves zero partial verdict and reuses upstream",
+      "file": "test/loops.test.mjs",
+      "line": 567
+    },
+    {
+      "name": "interaction matrix: Run 1 late cancellation cleanup never clobbers Run 2 ownership or .run.json",
+      "file": "test/loops.test.mjs",
+      "line": 648
+    },
+    {
+      "name": "interaction matrix: pinned memoryChildId x loop retry reuses warm session when healthy, starts fresh when Round 1 crashes",
+      "file": "test/loops.test.mjs",
+      "line": 720
+    },
+    {
+      "name": "interaction matrix: loop mid-retry cancel -> retryFailed/fromNodes, exhaustion -> Lead pause -> reset, and canvas_preset guard while running",
+      "file": "test/loops.test.mjs",
+      "line": 829
+    },
+    {
+      "name": "client/backend classification and projected plans agree across DAGs, node orders and controlled loops",
+      "file": "test/parity.test.mjs",
+      "line": 18
+    },
+    {
+      "name": "setProfileDir persists the profile store without the tool-process env var",
+      "file": "test/store.test.mjs",
+      "line": 9
+    },
+    {
+      "name": "systemPrompt.context injects active canvas per session and stays silent for disabled/other sessions",
+      "file": "test/tools.test.mjs",
+      "line": 9
+    },
+    {
+      "name": "abortSessionRun & cancel:true cleanly end waitingLead pause (#13) and instantly abort hanging subagents (#11)",
+      "file": "test/tools.test.mjs",
+      "line": 89
+    },
+    {
+      "name": "agent strong context, canvas_inspect render, and Lead render reflect loops, refs, and cancel",
+      "file": "test/tools.test.mjs",
+      "line": 258
+    },
+    {
+      "name": "executePlan publishes zero-token .run.json summary with timings, fallback, loops & halt finalization",
+      "file": "test/tools.test.mjs",
+      "line": 376
+    },
+    {
+      "name": "clipUpstreamOutput and briefFor fold oversized upstream outputs while preserving head conclusion and tail error",
+      "file": "test/tools.test.mjs",
+      "line": 491
+    },
+    {
+      "name": "LRU map helpers evict oldest entries and cleanupStaleCanvasFiles removes >14d orphan files safely",
+      "file": "test/tools.test.mjs",
+      "line": 535
+    },
+    {
+      "name": "writeFileAtomic writes cleanly without leaving temp files, and clipUpstreamOutput preserves UTF-16 surrogate pairs",
+      "file": "test/tools.test.mjs",
+      "line": 596
+    },
+    {
+      "name": "clear input validation and actionable errors across parsePayload, normalizeCanvas, applyPatch, and fromNodes",
+      "file": "test/tools.test.mjs",
+      "line": 617
+    },
+    {
+      "name": "late startActivation abort interrupts child immediately, agent.status === running cancels root, and /canvas-sync preserves paused Lead",
+      "file": "test/tools.test.mjs",
+      "line": 670
+    },
+    {
+      "name": "AI comment round-trip (#15 V2): /canvas-sync, canvas_inspect, canvas_generate & canvas_patch with semantic nodeIds and minimal context",
+      "file": "test/tools.test.mjs",
+      "line": 977
+    },
+    {
+      "name": "editing the canvas during terminal-Lead delivery preserves the pending marker",
+      "file": "test/tools.test.mjs",
+      "line": 1111
+    }
+  ],
+  "comments": [
+    {
+      "text": "and `inert = true` on frame 0 across ALL 3 hidden states (tab switch, session switch, collapsed sidebar).",
+      "file": "client.js",
+      "line": 40
+    },
+    {
+      "text": "- Trusting `dockHost` directly avoids `checkVisibility()`'s 0.3s CSS slide-transition lag on collapse.",
+      "file": "client.js",
+      "line": 41
+    },
+    {
+      "text": "* Fallback effort ids when the model catalog carries no reasoning metadata. */",
+      "file": "client.js",
+      "line": 186
+    },
+    {
+      "text": "2) Fallback: DOM `<html lang=\"...\">` synced by DSH locale plugin.",
+      "file": "client.js",
+      "line": 799
+    },
+    {
+      "text": "3) Fallback: browser/Electron `navigator.language`.",
+      "file": "client.js",
+      "line": 807
+    },
+    {
+      "text": "stay readable in both light and dark themes (never hardcode a dark hex fallback).",
+      "file": "client.js",
+      "line": 862
+    },
+    {
+      "text": "---- src/client/06-run-state.js ----",
+      "file": "client.js",
+      "line": 1870
+    },
+    {
+      "text": "=== SECTION: run-state-ui — socket helpers, run/stop button state, Lead statuses, loop progress ===",
+      "file": "client.js",
+      "line": 1871
+    },
+    {
+      "text": "* Compute the Entry Lead \"▶ Run\" button state, label, disabled flag, and tooltip. */",
+      "file": "client.js",
+      "line": 1917
+    },
+    {
+      "text": "* Compute unified Stop button state across idle, running & waitingLead modes. */",
+      "file": "client.js",
+      "line": 1983
+    },
+    {
+      "text": "Derive Lead node ready/done sets cleanly, respecting authoritative `runState.status`",
+      "file": "client.js",
+      "line": 2015
+    },
+    {
+      "text": "(`halted` / `done` / `idle` / `need-lead`) so a stopped or completed workflow can never",
+      "file": "client.js",
+      "line": 2016
+    },
+    {
+      "text": "falsely re-enter \"Awaiting Lead\" from historical subagent statuses.",
+      "file": "client.js",
+      "line": 2017
+    },
+    {
+      "text": "If the backend reported a terminal or explicit paused runState, treat it as authoritative",
+      "file": "client.js",
+      "line": 2073
+    },
+    {
+      "text": "instead of guessing ready Leads from historical child statuses.",
+      "file": "client.js",
+      "line": 2074
+    },
+    {
+      "text": "Supports both v1.6 `runState.summary` and older `.run.json` files without `summary`.",
+      "file": "client.js",
+      "line": 2215
+    },
+    {
+      "text": "Graceful fallback for older `.run.json` payloads written before `summary` existed.",
+      "file": "client.js",
+      "line": 2272
+    },
+    {
+      "text": "*' + (en ? 'Status' : '状态') + '**: ' + statusLabel(view.status)",
+      "file": "client.js",
+      "line": 2406
+    },
+    {
+      "text": "lead step\", so migrate the kind instead of dropping the user's graph.",
+      "file": "client.js",
+      "line": 2590
+    },
+    {
+      "text": "* Control points of one link, in canvas coordinates. Supports horizontal (lr) and vertical (tb) flow. */",
+      "file": "client.js",
+      "line": 2875
+    },
+    {
+      "text": "Apply one incremental pan step on top of the latest live `curView` so concurrent",
+      "file": "client.js",
+      "line": 3801
+    },
+    {
+      "text": "Retry once after evicting older sessions in case QuotaExceededError triggered.",
+      "file": "client.js",
+      "line": 3997
+    },
+    {
+      "text": "---- src/client/20-workflow-canvas.js ----",
+      "file": "client.js",
+      "line": 4019
+    },
+    {
+      "text": "e5534b', whiteSpace: 'pre-wrap', overflow: 'auto', height: '100%',",
+      "file": "client.js",
+      "line": 4049
+    },
+    {
+      "text": "=== SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===",
+      "file": "client.js",
+      "line": 4074
+    },
+    {
+      "text": "3-state cycle: Auto (follow DSH) -> zh -> en -> Auto",
+      "file": "client.js",
+      "line": 4258
+    },
+    {
+      "text": "A disabled canvas shows no run status at all.",
+      "file": "client.js",
+      "line": 4394
+    },
+    {
+      "text": "Fallback for older hosts or sessions not yet registered in `modelDirectories`.",
+      "file": "client.js",
+      "line": 4487
+    },
+    {
+      "text": "=== SECTION: wc-host-sync — publish/sync to host, turn-start sync, live node status ===",
+      "file": "client.js",
+      "line": 4541
+    },
+    {
+      "text": "controller (preventing fallback/transient retries) without touching siblings.",
+      "file": "client.js",
+      "line": 4788
+    },
+    {
+      "text": "While paused at a Lead step (`need-lead`), syncing dirty edits is safe:",
+      "file": "client.js",
+      "line": 4839
+    },
+    {
+      "text": "Keep 'running' sticky across catalog entries so prior retry rounds never mask an active child.",
+      "file": "client.js",
+      "line": 4935
+    },
+    {
+      "text": "Live node status & child session links for subagent nodes only: the",
+      "file": "client.js",
+      "line": 4960
+    },
+    {
+      "text": "catalog lists children by `label#nodeId`. Lead steps run inside the",
+      "file": "client.js",
+      "line": 4961
+    },
+    {
+      "text": "* Synchronously update `viewRef` and schedule React render so rapid events never read stale state. */",
+      "file": "client.js",
+      "line": 5030
+    },
+    {
+      "text": "focus-induced scroll on the hidden-overflow canvas so coordinates never drift.",
+      "file": "client.js",
+      "line": 5039
+    },
+    {
+      "text": "whose final mousemove was just flushed synchronously never reads stale React state.",
+      "file": "client.js",
+      "line": 6708
+    },
+    {
+      "text": "flip enabled state in place without pushing an undo entry or wiping node run badges.",
+      "file": "client.js",
+      "line": 6828
+    },
+    {
+      "text": "respecting the active horizontal (lr) or vertical (tb) flow direction.",
+      "file": "client.js",
+      "line": 6886
+    },
+    {
+      "text": "optional fields that were deleted by `canvas_patch` while keeping visual state.",
+      "file": "client.js",
+      "line": 6916
+    },
+    {
+      "text": "Keep authoritative `status: 'idle'` in `runState` (never erase to `null`),",
+      "file": "client.js",
+      "line": 7209
+    },
+    {
+      "text": "and stale historical subagent badges when transitioning out of an active/paused run.",
+      "file": "client.js",
+      "line": 7210
+    },
+    {
+      "text": "run state file absent or not readable yet */ }",
+      "file": "client.js",
+      "line": 7223
+    },
+    {
+      "text": "sidebar wakes polling on frame 0 instead of waiting for CSS slide transition.",
+      "file": "client.js",
+      "line": 7252
+    },
+    {
+      "text": "levels must come from that route rather than a generic fallback list.",
+      "file": "client.js",
+      "line": 7400
+    },
+    {
+      "text": "=== SECTION: wc-derived-state — classification cache, lead/run status derivation, timing ===",
+      "file": "client.js",
+      "line": 7695
+    },
+    {
+      "text": "refreshes on node edits while pan/zoom and status polls reuse both caches.",
+      "file": "client.js",
+      "line": 7697
+    },
+    {
+      "text": "Lead nodes are never spawned, so their status is derived via `deriveLeadStatuses`,",
+      "file": "client.js",
+      "line": 7732
+    },
+    {
+      "text": "honoring authoritative backend `runState.status` (`halted` / `done` / `need-lead`).",
+      "file": "client.js",
+      "line": 7733
+    },
+    {
+      "text": "Client-side fallback wall-clock tracking in case an older backend `.run.json` omits `summary.startedAt`.",
+      "file": "client.js",
+      "line": 7815
+    },
+    {
+      "text": "Never synthesize startedAt from `runState.at` (which is the write/finish timestamp of `.run.json`).",
+      "file": "client.js",
+      "line": 7816
+    },
+    {
+      "text": "Arrowhead on loop entry point so the retry direction is unmistakable",
+      "file": "client.js",
+      "line": 7914
+    },
+    {
+      "text": "d29922' } }, t('runSummaryFallback')),",
+      "file": "client.js",
+      "line": 8821
+    },
+    {
+      "text": "`running` settles to its published summary status instead of showing a",
+      "file": "client.js",
+      "line": 9753
+    },
+    {
+      "text": "run statuses must not replace the original yellow badge.",
+      "file": "client.js",
+      "line": 9941
+    },
+    {
+      "text": "Keep the tab (and its canvas state) alive while the pane is closed.",
+      "file": "client.js",
+      "line": 10419
+    },
+    {
+      "text": "Host half of the workflow-canvas bundle.",
+      "file": "index.js",
+      "line": 2
+    },
+    {
+      "text": "- the `canvas_workflow` tool runs the DAG in parallel waves. Subagent nodes",
+      "file": "index.js",
+      "line": 6
+    },
+    {
+      "text": "- `fallbackModel` retries a failed node once on another model;",
+      "file": "index.js",
+      "line": 13
+    },
+    {
+      "text": "Workflow canvas\\n\\nThe bundled guide could not be read from this installation.';",
+      "file": "index.js",
+      "line": 126
+    },
+    {
+      "text": "Terminal-Lead delivery: the workflow is engine-done at hand-off, but its answer is written",
+      "file": "index.js",
+      "line": 132
+    },
+    {
+      "text": "The profile context can become resolvable only after services mount; retry once.",
+      "file": "index.js",
+      "line": 137
+    },
+    {
+      "text": "* Map a closed turn's reason + final assistant text to a delivery state. */",
+      "file": "lib/delivery.js",
+      "line": 43
+    },
+    {
+      "text": "Retry once; the marker stays pending so this is safe if the process exits first.",
+      "file": "lib/delivery.js",
+      "line": 297
+    },
+    {
+      "text": "Even if in-memory state was already gone (e.g. after restart), overwrite any stale `.run.json`",
+      "file": "lib/executor.js",
+      "line": 153
+    },
+    {
+      "text": "Inherit the prior run's actual task on partial retry (`retryFailed` / `fromNodes`)",
+      "file": "lib/executor.js",
+      "line": 266
+    },
+    {
+      "text": "through skipped Leads. Validate loops again before any run state is mutated.",
+      "file": "lib/executor.js",
+      "line": 299
+    },
+    {
+      "text": "=== SECTION: executePlan-state-init — run state creation/reuse, retry carry-over ===",
+      "file": "lib/executor.js",
+      "line": 353
+    },
+    {
+      "text": "Only touch session-level state & `.run.json` if this run still owns `runBySession.get(sid)`.",
+      "file": "lib/executor.js",
+      "line": 697
+    },
+    {
+      "text": "execute the retry reset (if within bounds) instead of advancing forward branches.",
+      "file": "lib/executor.js",
+      "line": 990
+    },
+    {
+      "text": "retry round can still run them without waking branches vetoed by outside conditions.",
+      "file": "lib/executor.js",
+      "line": 1034
+    },
+    {
+      "text": "The workflow is engine-done here, but the terminal Lead's actual answer is written by the",
+      "file": "lib/executor.js",
+      "line": 1245
+    },
+    {
+      "text": "for dsh-workflow-canvas. Zero filesystem or host-runtime dependencies.",
+      "file": "lib/graph.js",
+      "line": 3
+    },
+    {
+      "text": "Returns `null` if no strict JSON verdict object is found (no loose natural-language fallback).",
+      "file": "lib/graph.js",
+      "line": 484
+    },
+    {
+      "text": "Multi-way text fallback: collect matching branch ids/labels; return empty [] if none match.",
+      "file": "lib/graph.js",
+      "line": 623
+    },
+    {
+      "text": "keep legacy/custom candidates as fallback for third-party providers or tests.",
+      "file": "lib/graph.js",
+      "line": 773
+    },
+    {
+      "text": "for a single short backoff retry on strictly read-only (`minimal` / `condition`) nodes.",
+      "file": "lib/graph.js",
+      "line": 850
+    },
+    {
+      "text": "excludes max-tokens/refusal/aborted and requires HTTP/status context around 429/502/503/504",
+      "file": "lib/graph.js",
+      "line": 852
+    },
+    {
+      "text": "|status[\\s:=]*|code[\\s:=]*|error[\\s:=]*|^)(429|502|503|504)\\b|rate[\\s_-]?limit|too many requests|timed?\\s*out|econnreset|etimedout|econnrefused|socket hang up|o",
+      "file": "lib/graph.js",
+      "line": 855
+    },
+    {
+      "text": "(that outside branch starts on round 1 and will not re-run on retry rounds).",
+      "file": "lib/graph.js",
+      "line": 1041
+    },
+    {
+      "text": "and `fallbackLinks`, blocking side-channel bypass edges from ancestors of blocked",
+      "file": "lib/graph.js",
+      "line": 1537
+    },
+    {
+      "text": "Shared by both `executePlan` (`recomputeBranchPrune`) and `reconcilePausedLeadState`.",
+      "file": "lib/graph.js",
+      "line": 1539
+    },
+    {
+      "text": "Reconcile a paused intermediate-Lead run state against an updated canvas payload.",
+      "file": "lib/graph.js",
+      "line": 1639
+    },
+    {
+      "text": "Pure ESM workflow preset catalog, built-in starter templates, and lookup/conversion",
+      "file": "lib/presets.js",
+      "line": 2
+    },
+    {
+      "text": "* Subagent activation: spawnOnce / spawnNode, child turn error recovery, retries and fallback models. */",
+      "file": "lib/spawn.js",
+      "line": 1
+    },
+    {
+      "text": "Guard before every activation so an interrupted run can never spawn fresh/fallback zombies.",
+      "file": "lib/spawn.js",
+      "line": 117
+    },
+    {
+      "text": "On a controlled loop retry where the previous run of this node was healthy,",
+      "file": "lib/spawn.js",
+      "line": 222
+    },
+    {
+      "text": "skip `keepSession`/`memoryChildId` on this retry round and start a fresh session",
+      "file": "lib/spawn.js",
+      "line": 226
+    },
+    {
+      "text": "step inside that child session instead of starting a fresh one.",
+      "file": "lib/spawn.js",
+      "line": 244
+    },
+    {
+      "text": "with cold-session fallback handled inside `spawnOnce` — never double-running primary).",
+      "file": "lib/spawn.js",
+      "line": 300
+    },
+    {
+      "text": "or tool execution (zero side effects). Retry once using the target model's default effort.",
+      "file": "lib/spawn.js",
+      "line": 307
+    },
+    {
+      "text": "Restore memory/live slot if Attempt 1 created a fresh failed child so retry does not",
+      "file": "lib/spawn.js",
+      "line": 317
+    },
+    {
+      "text": "Safe single transient-error backoff retry strictly for read-only nodes (`minimal` / `condition`)",
+      "file": "lib/spawn.js",
+      "line": 333
+    },
+    {
+      "text": "on post-start transient failures (429/502/503/504/timeout). Never auto-retry writable standard",
+      "file": "lib/spawn.js",
+      "line": 334
+    },
+    {
+      "text": "Retry once without outputSchema strictly on read-only nodes (never re-run writable standard",
+      "file": "lib/spawn.js",
+      "line": 352
+    },
+    {
+      "text": "agents, and never retry `max-tokens` / `refusal` / `aborted` / `activation-failed`).",
+      "file": "lib/spawn.js",
+      "line": 353
+    },
+    {
+      "text": "* Profile-wide user workflow presets synced from the canvas client (`name -> { nodes, edges, direction }`). */",
+      "file": "lib/state.js",
+      "line": 6
+    },
+    {
+      "text": "* Snapshot of the last completed/halted run per Session id (LRU-bounded; enables partial retry). */",
+      "file": "lib/state.js",
+      "line": 26
+    },
+    {
+      "text": "Publish live run-state telemetry (condition decisions, pruned nodes, blocked edges,",
+      "file": "lib/store.js",
+      "line": 193
+    },
+    {
+      "text": "Force-stop any running or paused (waitingLead) workflow for `sessionId`.",
+      "file": "lib/store.js",
+      "line": 251
+    },
+    {
+      "text": "- `rootAgent.cancel({ kind: 'user' }, { keepInbox: true })` when a turn is active (`status === 'running'`)",
+      "file": "lib/store.js",
+      "line": 255
+    },
+    {
+      "text": "for dsh-workflow-canvas.",
+      "file": "lib/telemetry.js",
+      "line": 3
+    },
+    {
+      "text": "Build a zero-token structured run summary snapshot from in-memory executor state.",
+      "file": "lib/telemetry.js",
+      "line": 134
+    },
+    {
+      "text": "Zero-dependency repository health & regression gate for dsh-workflow-canvas.",
+      "file": "scripts/check.mjs",
+      "line": 3
+    },
+    {
+      "text": "8. SKILL_DESCRIPTION parity between index.js and skills/workflow-canvas/SKILL.md",
+      "file": "scripts/check.mjs",
+      "line": 326
+    },
+    {
+      "text": "and `inert = true` on frame 0 across ALL 3 hidden states (tab switch, session switch, collapsed sidebar).",
+      "file": "src/client/00-prelude.js",
+      "line": 32
+    },
+    {
+      "text": "- Trusting `dockHost` directly avoids `checkVisibility()`'s 0.3s CSS slide-transition lag on collapse.",
+      "file": "src/client/00-prelude.js",
+      "line": 33
+    },
+    {
+      "text": "* Fallback effort ids when the model catalog carries no reasoning metadata. */",
+      "file": "src/client/01-constants.js",
+      "line": 105
+    },
+    {
+      "text": "2) Fallback: DOM `<html lang=\"...\">` synced by DSH locale plugin.",
+      "file": "src/client/03-lang.js",
+      "line": 35
+    },
+    {
+      "text": "3) Fallback: browser/Electron `navigator.language`.",
+      "file": "src/client/03-lang.js",
+      "line": 43
+    },
+    {
+      "text": "stay readable in both light and dark themes (never hardcode a dark hex fallback).",
+      "file": "src/client/04-styles.js",
+      "line": 8
+    },
+    {
+      "text": "=== SECTION: run-state-ui — socket helpers, run/stop button state, Lead statuses, loop progress ===",
+      "file": "src/client/06-run-state.js",
+      "line": 1
+    },
+    {
+      "text": "* Compute the Entry Lead \"▶ Run\" button state, label, disabled flag, and tooltip. */",
+      "file": "src/client/06-run-state.js",
+      "line": 47
+    },
+    {
+      "text": "* Compute unified Stop button state across idle, running & waitingLead modes. */",
+      "file": "src/client/06-run-state.js",
+      "line": 113
+    },
+    {
+      "text": "Derive Lead node ready/done sets cleanly, respecting authoritative `runState.status`",
+      "file": "src/client/06-run-state.js",
+      "line": 145
+    },
+    {
+      "text": "(`halted` / `done` / `idle` / `need-lead`) so a stopped or completed workflow can never",
+      "file": "src/client/06-run-state.js",
+      "line": 146
+    },
+    {
+      "text": "falsely re-enter \"Awaiting Lead\" from historical subagent statuses.",
+      "file": "src/client/06-run-state.js",
+      "line": 147
+    },
+    {
+      "text": "If the backend reported a terminal or explicit paused runState, treat it as authoritative",
+      "file": "src/client/06-run-state.js",
+      "line": 203
+    },
+    {
+      "text": "instead of guessing ready Leads from historical child statuses.",
+      "file": "src/client/06-run-state.js",
+      "line": 204
+    },
+    {
+      "text": "Supports both v1.6 `runState.summary` and older `.run.json` files without `summary`.",
+      "file": "src/client/07-run-summary.js",
+      "line": 18
+    },
+    {
+      "text": "Graceful fallback for older `.run.json` payloads written before `summary` existed.",
+      "file": "src/client/07-run-summary.js",
+      "line": 75
+    },
+    {
+      "text": "*' + (en ? 'Status' : '状态') + '**: ' + statusLabel(view.status)",
+      "file": "src/client/07-run-summary.js",
+      "line": 209
+    },
+    {
+      "text": "lead step\", so migrate the kind instead of dropping the user's graph.",
+      "file": "src/client/08-geometry.js",
+      "line": 127
+    },
+    {
+      "text": "* Control points of one link, in canvas coordinates. Supports horizontal (lr) and vertical (tb) flow. */",
+      "file": "src/client/08-geometry.js",
+      "line": 412
+    },
+    {
+      "text": "Apply one incremental pan step on top of the latest live `curView` so concurrent",
+      "file": "src/client/11-storage.js",
+      "line": 188
+    },
+    {
+      "text": "Retry once after evicting older sessions in case QuotaExceededError triggered.",
+      "file": "src/client/11-storage.js",
+      "line": 384
+    },
+    {
+      "text": "e5534b', whiteSpace: 'pre-wrap', overflow: 'auto', height: '100%',",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 30
+    },
+    {
+      "text": "=== SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 55
+    },
+    {
+      "text": "3-state cycle: Auto (follow DSH) -> zh -> en -> Auto",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 239
+    },
+    {
+      "text": "A disabled canvas shows no run status at all.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 375
+    },
+    {
+      "text": "Fallback for older hosts or sessions not yet registered in `modelDirectories`.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 468
+    },
+    {
+      "text": "=== SECTION: wc-host-sync — publish/sync to host, turn-start sync, live node status ===",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 522
+    },
+    {
+      "text": "controller (preventing fallback/transient retries) without touching siblings.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 769
+    },
+    {
+      "text": "While paused at a Lead step (`need-lead`), syncing dirty edits is safe:",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 820
+    },
+    {
+      "text": "Keep 'running' sticky across catalog entries so prior retry rounds never mask an active child.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 916
+    },
+    {
+      "text": "Live node status & child session links for subagent nodes only: the",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 941
+    },
+    {
+      "text": "catalog lists children by `label#nodeId`. Lead steps run inside the",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 942
+    },
+    {
+      "text": "* Synchronously update `viewRef` and schedule React render so rapid events never read stale state. */",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1011
+    },
+    {
+      "text": "focus-induced scroll on the hidden-overflow canvas so coordinates never drift.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 1020
+    },
+    {
+      "text": "whose final mousemove was just flushed synchronously never reads stale React state.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2689
+    },
+    {
+      "text": "flip enabled state in place without pushing an undo entry or wiping node run badges.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2809
+    },
+    {
+      "text": "respecting the active horizontal (lr) or vertical (tb) flow direction.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2867
+    },
+    {
+      "text": "optional fields that were deleted by `canvas_patch` while keeping visual state.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 2897
+    },
+    {
+      "text": "Keep authoritative `status: 'idle'` in `runState` (never erase to `null`),",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3190
+    },
+    {
+      "text": "and stale historical subagent badges when transitioning out of an active/paused run.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3191
+    },
+    {
+      "text": "run state file absent or not readable yet */ }",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3204
+    },
+    {
+      "text": "sidebar wakes polling on frame 0 instead of waiting for CSS slide transition.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3233
+    },
+    {
+      "text": "levels must come from that route rather than a generic fallback list.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3381
+    },
+    {
+      "text": "=== SECTION: wc-derived-state — classification cache, lead/run status derivation, timing ===",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3676
+    },
+    {
+      "text": "refreshes on node edits while pan/zoom and status polls reuse both caches.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3678
+    },
+    {
+      "text": "Lead nodes are never spawned, so their status is derived via `deriveLeadStatuses`,",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3713
+    },
+    {
+      "text": "honoring authoritative backend `runState.status` (`halted` / `done` / `need-lead`).",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3714
+    },
+    {
+      "text": "Client-side fallback wall-clock tracking in case an older backend `.run.json` omits `summary.startedAt`.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3796
+    },
+    {
+      "text": "Never synthesize startedAt from `runState.at` (which is the write/finish timestamp of `.run.json`).",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3797
+    },
+    {
+      "text": "Arrowhead on loop entry point so the retry direction is unmistakable",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 3895
+    },
+    {
+      "text": "d29922' } }, t('runSummaryFallback')),",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 4802
+    },
+    {
+      "text": "`running` settles to its published summary status instead of showing a",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 5734
+    },
+    {
+      "text": "run statuses must not replace the original yellow badge.",
+      "file": "src/client/20-workflow-canvas.js",
+      "line": 5922
+    },
+    {
+      "text": "Keep the tab (and its canvas state) alive while the pane is closed.",
+      "file": "src/client/99-tail.js",
+      "line": 12
+    },
+    {
+      "text": "2a2b2f/i, 'C.elevated must not hardcode a dark hex fallback that breaks light themes');",
+      "file": "test/client.test.mjs",
+      "line": 695
+    },
+    {
+      "text": "Built-in full-showcase retry loop starter template is valid in both zh/en and lr/tb",
+      "file": "test/client.test.mjs",
+      "line": 914
+    },
+    {
+      "text": "Step 1: pan +20, +10",
+      "file": "test/client.test.mjs",
+      "line": 940
+    },
+    {
+      "text": "Step 2: wheel zoom around cursor (320, 210) while still panning",
+      "file": "test/client.test.mjs",
+      "line": 946
+    },
+    {
+      "text": "Step 3: next pan mousemove (+5, -3) applies ONLY the delta on top of post-zoom view (zero jump!)",
+      "file": "test/client.test.mjs",
+      "line": 954
+    },
+    {
+      "text": "Authoritative `halted` runState prevents stale child statusById from falsely re-locking Lead as Ready!",
+      "file": "test/client.test.mjs",
+      "line": 1019
+    },
+    {
+      "text": "and derives elapsedMs from client-side fallbackTiming when available",
+      "file": "test/client.test.mjs",
+      "line": 1198
+    },
+    {
+      "text": "must return elapsedMs=null ('—'), NEVER fabricate `now - runState.at` (e.g. 10m 0s).",
+      "file": "test/client.test.mjs",
+      "line": 1217
+    },
+    {
+      "text": "4) checkVisibility fallback when outside dockkit shell",
+      "file": "test/client.test.mjs",
+      "line": 1298
+    },
+    {
+      "text": "5) Frame-0 dockkit contract: when [data-dockkit-content] reports visible, do NOT let CSS transition checkVisibility lag override it",
+      "file": "test/client.test.mjs",
+      "line": 1301
+    },
+    {
+      "text": "Legacy .run.json fallback: pruned node gets runs: 0 and empty branchLabels has no leading ' — '",
+      "file": "test/client.test.mjs",
+      "line": 1336
+    },
+    {
+      "text": "Render WorkflowCanvas with both a group comment and a standalone note in localStorage",
+      "file": "test/client.test.mjs",
+      "line": 1432
+    },
+    {
+      "text": "4) Run Summary view & Markdown show round + retry consistently even at used=0 (Round 1) and mark unentered loops",
+      "file": "test/client.test.mjs",
+      "line": 1598
+    },
+    {
+      "text": "5) Rendered WorkflowCanvas shows matching pill & node tag during Round 1 and on Exhausted in lr & tb",
+      "file": "test/client.test.mjs",
+      "line": 1627
+    },
+    {
+      "text": "even if historical `statusById` still has `a: 'done'`, Lead l1 MUST NOT re-lock into ready!",
+      "file": "test/client.test.mjs",
+      "line": 1731
+    },
+    {
+      "text": "Disabled canvas -> NO per-node stop button even if child status exists",
+      "file": "test/client.test.mjs",
+      "line": 1860
+    },
+    {
+      "text": "User-stopped node 'a' displays '已终止' / 'Stopped', NOT '失败' / 'Failed', and hides stop button",
+      "file": "test/client.test.mjs",
+      "line": 1923
+    },
+    {
+      "text": "2) formatRunSummaryMarkdown renders 'Stopped' for node status 'stopped' in EN (not 'Halted')",
+      "file": "test/client.test.mjs",
+      "line": 1958
+    },
+    {
+      "text": "2 running node is not masked by stale Run #1 stopped status');",
+      "file": "test/client.test.mjs",
+      "line": 1998
+    },
+    {
+      "text": "Resuming runs exec, then terminal Lead finishes directly with status done + finalLead",
+      "file": "test/executor.test.mjs",
+      "line": 614
+    },
+    {
+      "text": "Run 2: fix b and call retryFailed -> a is REUSED (not spawned), only b and downstream c re-run!",
+      "file": "test/executor.test.mjs",
+      "line": 935
+    },
+    {
+      "text": "Zero-match with downstream terminal Lead: skips intermediate branches and jumps directly to Lead 终审 with status notice!",
+      "file": "test/executor.test.mjs",
+      "line": 1255
+    },
+    {
+      "text": "Retry failed -> reuses 'run' from cache, re-runs only 'gate' and the newly chosen 'yes_s'!",
+      "file": "test/executor.test.mjs",
+      "line": 1363
+    },
+    {
+      "text": "When both attempts fail without fallbackModel, surface real error detail and NEVER blame \"未配置备用模型\"",
+      "file": "test/executor.test.mjs",
+      "line": 1682
+    },
+    {
+      "text": "1) Read-only `minimal` + `condition` nodes each recover on a single transient retry",
+      "file": "test/executor.test.mjs",
+      "line": 1723
+    },
+    {
+      "text": "2) AbortSignal fired during backoff cancels cleanly with zero zombie retry spawn",
+      "file": "test/executor.test.mjs",
+      "line": 1790
+    },
+    {
+      "text": "Executor must rescue the strict JSON verdict on attempt #1 (ZERO wasted retry roundtrip!).",
+      "file": "test/executor.test.mjs",
+      "line": 1895
+    },
+    {
+      "text": "2) Real failure carrying DSH's `diagnostic` field is surfaced & classified as transient for read-only retry",
+      "file": "test/executor.test.mjs",
+      "line": 1943
+    },
+    {
+      "text": "CJK text fallback must work without ASCII \\b failing on Chinese characters",
+      "file": "test/executor.test.mjs",
+      "line": 1990
+    },
+    {
+      "text": "2) Writable standard node that truly fails with outputSchema MUST NOT retry without outputSchema (avoid double side-effects),",
+      "file": "test/executor.test.mjs",
+      "line": 2061
+    },
+    {
+      "text": "and read-only node with max-tokens MUST NOT retry without outputSchema either.",
+      "file": "test/executor.test.mjs",
+      "line": 2062
+    },
+    {
+      "text": "3) session-ref failure falls back cold ONCE without double-running primary, and cold fallback has sessionContinued: false",
+      "file": "test/executor.test.mjs",
+      "line": 2101
+    },
+    {
+      "text": "Now retryFailed: sibling C MUST be reused from cache; only B and B下游 run!",
+      "file": "test/executor.test.mjs",
+      "line": 2241
+    },
+    {
+      "text": "2) retryFailed WITHOUT passing `task` must inherit overrideB and reuse A!",
+      "file": "test/executor.test.mjs",
+      "line": 2302
+    },
+    {
+      "text": "3) Explicit different `task` C on partial retry must NOT mix cached results from task B!",
+      "file": "test/executor.test.mjs",
+      "line": 2312
+    },
+    {
+      "text": "n2: fallbackModel changed route so primary reasoning 'off' was automatically dropped",
+      "file": "test/executor.test.mjs",
+      "line": 2428
+    },
+    {
+      "text": "Also verify real turn/end.reason.error surfaces when a node fails with no fallback",
+      "file": "test/executor.test.mjs",
+      "line": 2436
+    },
+    {
+      "text": "User edits canvas Entry Lead task to V2, then triggers retryFailed without args.task",
+      "file": "test/executor.test.mjs",
+      "line": 2626
+    },
+    {
+      "text": "\\w+\\] = useState\\(/g),",
+      "file": "test/helpers.mjs",
+      "line": 9
+    },
+    {
+      "text": "1') && res.hint.includes('失败原因#3'), 'Lead hint summarizes every failed round');",
+      "file": "test/loops.test.mjs",
+      "line": 133
+    },
+    {
+      "text": "17): emits Round 1 progress, exhaustion flag, canvas_workflow loops, and retains final counts on abort', async () => {",
+      "file": "test/loops.test.mjs",
+      "line": 371
+    }
+  ],
+  "featureHints": [
+    {
+      "hint": "executePlan",
+      "count": 9,
+      "samples": [
+        "executePlan supports task override and reset across paused Lead runs @ test/executor.test.mjs:201",
+        "executePlan starts newly unblocked children immediately without waiting for slow siblings @ test/executor.test.mjs:339",
+        "executePlan stops immediately on AbortSignal without launching downstream nodes @ test/executor.test.mjs:463",
+        "executePlan flags subagents that return empty prose without structured output @ test/executor.test.mjs:538"
+      ]
+    },
+    {
+      "hint": "interaction",
+      "count": 5,
+      "samples": [
+        "interaction matrix (UI): comment frame wrapping loop & condition nodes survives lr <-> tb auto-layout refit and plan serialization @ test/client.test.mjs:1676",
+        "interaction matrix: in-flight condition cancel -> retryFailed leaves zero partial verdict and reuses upstream @ test/loops.test.mjs:567",
+        "interaction matrix: Run 1 late cancellation cleanup never clobbers Run 2 ownership or .run.json @ test/loops.test.mjs:648",
+        "interaction matrix: pinned memoryChildId x loop retry reuses warm session when healthy, starts fresh when Round 1 crashes @ test/loops.test.mjs:720"
+      ]
+    },
+    {
+      "hint": "finalizeDelive",
+      "count": 5,
+      "samples": [
+        "finalizeDelivery writes delivered for a completed turn with text @ test/delivery.test.mjs:71",
+        "finalizeDelivery extends the Run Summary total and terminal Lead duration by the delivery wait @ test/delivery.test.mjs:86",
+        "finalizeDelivery records aborted, failed, incomplete and empty outcomes @ test/delivery.test.mjs:208",
+        "finalizeDelivery marks unknown when no turn/end is visible @ test/delivery.test.mjs:228"
+      ]
+    },
+    {
+      "hint": "loop",
+      "count": 5,
+      "samples": [
+        "loop exhaustion stops at maxIterations, drops crashed warm session, and hands off history to Lead @ test/loops.test.mjs:80",
+        "loop targeting a Lead passes loopFeedback via need-lead and crossing loops are rejected @ test/loops.test.mjs:136",
+        "loop retry un-prunes outside branch pruned by an inner condition on round 1 @ test/loops.test.mjs:236",
+        "loop retry un-prune BFS skips outside blockedEdges and never wakes rejected outside branch @ test/loops.test.mjs:305"
+      ]
+    },
+    {
+      "hint": "buildPlan",
+      "count": 4,
+      "samples": [
+        "buildPlan rejects raw forward cycles before inactive-node filtering @ test/client.test.mjs:300",
+        "buildPlan reports loops broken only by inactive Lead barriers, never silently drops them @ test/client.test.mjs:308",
+        "buildPlan rejects overlapping/non-condition loops, dead loop islands peel cleanly, and null/duplicate nodes never crash @ test/client.test.mjs:391",
+        "buildPlan normalizes and serializes global and per-node refs @ test/client.test.mjs:741"
+      ]
+    },
+    {
+      "hint": "condition",
+      "count": 4,
+      "samples": [
+        "condition template, switch/case branches, edgeCurve geometry, and buildPlan preserve kind and branches @ test/client.test.mjs:563",
+        "condition node routes true/false branches, prunes unchosen path, and converges cleanly into Lead @ test/executor.test.mjs:976",
+        "condition node handles multiMatch parallel branches and zero-match full skip cleanly @ test/executor.test.mjs:1197",
+        "condition node auto-retries without outputSchema on provider error and exposes real error without misleading fallback wording @ test/executor.test.mjs:1623"
+      ]
+    },
+    {
+      "hint": "briefFor",
+      "count": 4,
+      "samples": [
+        "briefFor injects the task into a first-layer node, not a phantom Lead @ test/executor.test.mjs:28",
+        "briefFor passes upstream results downstream @ test/executor.test.mjs:40",
+        "briefFor forbids process monologue and requires incomplete delivery marker @ test/executor.test.mjs:453",
+        "briefFor, normalizeCanvas, and applyPatch inject and preserve global and per-node refs @ test/executor.test.mjs:1516"
+      ]
+    },
+    {
+      "hint": "inactive",
+      "count": 3,
+      "samples": [
+        "inactive Leads block descendants but independent paths and role-bearing Lead stages remain valid @ test/client.test.mjs:163",
+        "inactive border stays dashed over selection, warning and historical run borders @ test/client.test.mjs:182",
+        "inactive Lead descendants never spawn, alternative paths and role-bearing gates still execute @ test/executor.test.mjs:696"
+      ]
+    },
+    {
+      "hint": "terminal",
+      "count": 3,
+      "samples": [
+        "terminal and skipped no-outgoing nodes use identical yellow badges, not two status styles @ test/client.test.mjs:278",
+        "terminal Lead finishes directly with status done and finalLead without redundant callback @ test/executor.test.mjs:578",
+        "terminal Lead publishes a pending delivery pinned to the root turn @ test/executor.test.mjs:1466"
+      ]
+    },
+    {
+      "hint": "recoverDeliver",
+      "count": 3,
+      "samples": [
+        "recoverDeliveries finalizes a pending delivery from the persisted log after restart @ test/delivery.test.mjs:306",
+        "recoverDeliveries extends the summary using the persisted turn/end time, not recovery time @ test/delivery.test.mjs:326",
+        "recoverDeliveries leaves a still-running root Agent pending @ test/delivery.test.mjs:359"
+      ]
+    },
+    {
+      "hint": "recoverPending",
+      "count": 3,
+      "samples": [
+        "recoverPendingDeliveryForSession adopts a pending marker from .run.json after restart @ test/delivery.test.mjs:375",
+        "recoverPendingDeliveryForSession keeps the marker while the root turn still runs @ test/delivery.test.mjs:398",
+        "recoverPendingDeliveryForSession never downgrades a newer in-memory marker @ test/delivery.test.mjs:418"
+      ]
+    },
+    {
+      "hint": "normalizeCanva",
+      "count": 3,
+      "samples": [
+        "normalizeCanvas adds an entry Lead and a stripped plan keeps it out @ test/executor.test.mjs:17",
+        "normalizeCanvas promotes hand-authored root Lead and auto-wires missing lead edges @ test/executor.test.mjs:384",
+        "normalizeCanvas deduplicates duplicate node ids so DAG stays valid @ test/executor.test.mjs:524"
+      ]
+    },
+    {
+      "hint": "Lead",
+      "count": 2,
+      "samples": [
+        "Lead ancestry bitsets support many Leads, preserve terminals and prune long chains @ test/client.test.mjs:327",
+        "Lead -> Lead stage chains execute with zero subagents and pass leadResult downstream @ test/executor.test.mjs:1554"
+      ]
+    },
+    {
+      "hint": "entryRunButton",
+      "count": 2,
+      "samples": [
+        "entryRunButtonState covers ready, disabled (off/empty), running, and waitingLead states @ test/client.test.mjs:658",
+        "entryRunButtonState waits for the reply while a terminal-Lead delivery is pending @ test/client.test.mjs:2042"
+      ]
+    },
+    {
+      "hint": "controlled",
+      "count": 2,
+      "samples": [
+        "controlled loop helpers: membership, validation, multi-select analysis, bypass arc, buildPlan & cloneSelection @ test/client.test.mjs:839",
+        "controlled loop retries with feedback & warm session reuse, isolates bypass nodes, and exits on pass @ test/loops.test.mjs:8"
+      ]
+    },
+    {
+      "hint": "recovery",
+      "count": 2,
+      "samples": [
+        "recovery leaves an open turn pending instead of guessing unknown @ test/delivery.test.mjs:241",
+        "recovery settles an open turn once the root Agent is known idle @ test/delivery.test.mjs:257"
+      ]
+    },
+    {
+      "hint": "applyPatch",
+      "count": 2,
+      "samples": [
+        "applyPatch allows wiring new branches from entry Lead and reports removed edges @ test/executor.test.mjs:126",
+        "applyPatch clears structured flag when structured edge is removed and updates task @ test/executor.test.mjs:502"
+      ]
+    },
+    {
+      "hint": "structured",
+      "count": 2,
+      "samples": [
+        "structured edge automatically requests outputSchema even when node.structured is omitted @ test/executor.test.mjs:157",
+        "structured standard node 1-shot JSON rescue, noSchema guard on writable/max-tokens, and session-ref single-run cold fallback @ test/executor.test.mjs:2018"
+      ]
+    },
+    {
+      "hint": "failed",
+      "count": 2,
+      "samples": [
+        "failed subagent is reported in failed list and warns downstream prompt @ test/executor.test.mjs:292",
+        "failed condition node never guesses a branch, hands off to nearest Lead or halts, and recovers via retryFailed @ test/executor.test.mjs:1305"
+      ]
+    },
+    {
+      "hint": "retryFailed",
+      "count": 2,
+      "samples": [
+        "retryFailed and fromNodes reuse succeeded nodes and re-run only failed/target nodes plus downstream @ test/executor.test.mjs:894",
+        "retryFailed inherits overridden effectiveTask, isolates cache on explicit task change, and propagates global constraints to downstream nodes @ test/executor.test.mjs:2253"
+      ]
+    },
+    {
+      "hint": "stopping",
+      "count": 2,
+      "samples": [
+        "stopping a condition node without downstream Lead keeps parallel siblings running and marks decision.stopped without halting @ test/executor.test.mjs:2447",
+        "stopping one branch of a diamond fan-in keeps convergent downstream runnable via surviving sibling @ test/executor.test.mjs:2520"
+      ]
+    },
+    {
+      "hint": "editing",
+      "count": 2,
+      "samples": [
+        "editing canvas plan.task invalidates retryFailed cache instead of inheriting stale priorEffectiveTask @ test/executor.test.mjs:2585",
+        "editing the canvas during terminal-Lead delivery preserves the pending marker @ test/tools.test.mjs:1111"
+      ]
+    },
+    {
+      "hint": "wouldCycle",
+      "count": 1,
+      "samples": [
+        "wouldCycle blocks cycles and edges pointing into entry Lead @ test/client.test.mjs:10"
+      ]
+    },
+    {
+      "hint": "soloLeadNodeId",
+      "count": 1,
+      "samples": [
+        "soloLeadNodeIds skips blank-role solo chained Leads while keeping role-bearing or subagent-fed Leads active @ test/client.test.mjs:23"
+      ]
+    },
+    {
+      "hint": "layoutGraph",
+      "count": 1,
+      "samples": [
+        "layoutGraph lays out DAG columns cleanly without overlapping nodes @ test/client.test.mjs:64"
+      ]
+    },
+    {
+      "hint": "builtinTemplat",
+      "count": 1,
+      "samples": [
+        "builtinTemplates returns valid acyclic templates and buildPlan accepts blank task @ test/client.test.mjs:87"
+      ]
+    },
+    {
+      "hint": "deadEndNodeIds",
+      "count": 1,
+      "samples": [
+        "deadEndNodeIds warns on unlinked agents before/beside a Lead, but not on terminal agents after a Lead @ test/client.test.mjs:110"
+      ]
+    },
+    {
+      "hint": "no-outgoing",
+      "count": 1,
+      "samples": [
+        "no-outgoing warnings survive sequential cuts without disabling legal terminal agents @ test/client.test.mjs:142"
+      ]
+    },
+    {
+      "hint": "rendered",
+      "count": 1,
+      "samples": [
+        "rendered warning and inactive cards agree in zh/en, lr/tb, enabled and disabled canvases @ test/client.test.mjs:193"
+      ]
+    },
+    {
+      "hint": "entry",
+      "count": 1,
+      "samples": [
+        "entry -> agent -> agent always renders the original yellow no-outgoing badge and dashed terminal border @ test/client.test.mjs:233"
+      ]
+    },
+    {
+      "hint": "classification",
+      "count": 1,
+      "samples": [
+        "classification cache ignores geometry but invalidates roles, kinds, endpoints and loops @ test/client.test.mjs:316"
+      ]
+    },
+    {
+      "hint": "optimized",
+      "count": 1,
+      "samples": [
+        "optimized Lead ancestry matches independent full ancestor walks on seeded DAGs @ test/client.test.mjs:341"
+      ]
+    },
+    {
+      "hint": "yellow",
+      "count": 1,
+      "samples": [
+        "yellow warnings retain pruned runtime state and never claim a skipped node will execute @ test/client.test.mjs:371"
+      ]
+    },
+    {
+      "hint": "findNearestInp",
+      "count": 1,
+      "samples": [
+        "findNearestInputSnap magnetically captures nearby input sockets in lr/tb and ignores self or entry Lead @ test/client.test.mjs:461"
+      ]
+    },
+    {
+      "hint": "nextEffectLeve",
+      "count": 1,
+      "samples": [
+        "nextEffectLevel cycles minimal -> standard -> vivid -> minimal @ test/client.test.mjs:488"
+      ]
+    },
+    {
+      "hint": "nextMaxParalle",
+      "count": 1,
+      "samples": [
+        "nextMaxParallel cycles 1 -> 2 -> 4 -> 6 -> 8 -> 1 and buildPlan carries maxParallel @ test/client.test.mjs:494"
+      ]
+    },
+    {
+      "hint": "zoomAroundPoin",
+      "count": 1,
+      "samples": [
+        "zoomAroundPoint keeps the content point under cursor pinned across rapid ticks @ test/client.test.mjs:508"
+      ]
+    },
+    {
+      "hint": "scrubZoom",
+      "count": 1,
+      "samples": [
+        "scrubZoom scales smoothly right/left around viewport center and stays clamped @ test/client.test.mjs:534"
+      ]
+    },
+    {
+      "hint": "vivid",
+      "count": 1,
+      "samples": [
+        "vivid edge glow does not use an objectBoundingBox SVG filter (which clips horizontal edges to 0px) @ test/client.test.mjs:551"
+      ]
+    },
+    {
+      "hint": "dropdownAlign",
+      "count": 1,
+      "samples": [
+        "dropdownAlign flips to left-anchored when trigger wraps to the left edge of the pane @ test/client.test.mjs:623"
+      ]
+    },
+    {
+      "hint": "compatibleTarg",
+      "count": 1,
+      "samples": [
+        "compatibleTargetsForWire allows Lead -> Lead stage chains as well as Subagent/Condition targets @ test/client.test.mjs:631"
+      ]
+    },
+    {
+      "hint": "conditionVerdi",
+      "count": 1,
+      "samples": [
+        "conditionVerdictSummary formats matched, unmatched, and failed verdicts in zh/en @ test/client.test.mjs:642"
+      ]
+    },
+    {
+      "hint": "popup",
+      "count": 1,
+      "samples": [
+        "popup surfaces do not hardcode dark hex fallbacks and explicitly inherit theme foreground color @ test/client.test.mjs:693"
+      ]
+    },
+    {
+      "hint": "vertical",
+      "count": 1,
+      "samples": [
+        "vertical (tb) layout stacks layers top-to-bottom and connects bottom-to-top curves @ test/client.test.mjs:701"
+      ]
+    },
+    {
+      "hint": "clampMenuPos",
+      "count": 1,
+      "samples": [
+        "clampMenuPos keeps context menus inside canvas bounds and flips near right/bottom edges @ test/client.test.mjs:755"
+      ]
+    },
+    {
+      "hint": "cloneSelection",
+      "count": 1,
+      "samples": [
+        "cloneSelection duplicates selected nodes together with internal edges (including type & branch) @ test/client.test.mjs:767"
+      ]
+    },
+    {
+      "hint": "configurable",
+      "count": 1,
+      "samples": [
+        "configurable shortcuts default duplicate to Shift+D, match KeyboardEvents, and clear conflicts @ test/client.test.mjs:796"
+      ]
+    },
+    {
+      "hint": "nextSelectionO",
+      "count": 1,
+      "samples": [
+        "nextSelectionOnNodeClick supports Shift/Ctrl additive toggle and normal single-click @ test/client.test.mjs:821"
+      ]
+    },
+    {
+      "hint": "applyPanStep",
+      "count": 1,
+      "samples": [
+        "applyPanStep + zoomAroundPoint compose cleanly without viewport snap-back (#10) @ test/client.test.mjs:935"
+      ]
+    },
+    {
+      "hint": "default",
+      "count": 1,
+      "samples": [
+        "default direction persistence (#9) and preset change event dispatch (#12) @ test/client.test.mjs:963"
+      ]
+    },
+    {
+      "hint": "stopButtonStat",
+      "count": 1,
+      "samples": [
+        "stopButtonState & deriveLeadStatuses unlock waitingLead cleanly on halted (#11 & #13) @ test/client.test.mjs:996"
+      ]
+    },
+    {
+      "hint": "analyzeLoopSel",
+      "count": 1,
+      "samples": [
+        "analyzeLoopSelection rejects full-graph overlap & layoutGraph(lr) spaces tall condition nodes without overlap @ test/client.test.mjs:1052"
+      ]
+    },
+    {
+      "hint": "formatDuration",
+      "count": 1,
+      "samples": [
+        "formatDurationMs, buildRunSummaryView & formatRunSummaryMarkdown cover v1.6 summary and legacy .run.json @ test/client.test.mjs:1096"
+      ]
+    },
+    {
+      "hint": "pruneSessionSt",
+      "count": 1,
+      "samples": [
+        "pruneSessionStorage evicts oldest session canvas docs while preserving reserved settings keys and keepKey @ test/client.test.mjs:1234"
+      ]
+    },
+    {
+      "hint": "isDockElementH",
+      "count": 1,
+      "samples": [
+        "isDockElementHidden detects collapsed DSH right sidebar (aria-hidden/inert even when offsetParent !== null) @ test/client.test.mjs:1276"
+      ]
+    },
+    {
+      "hint": "client",
+      "count": 1,
+      "samples": [
+        "client hardening: null/blank defaults, Windows reserved id sanitizer, multi-object clipboard extraction, and legacy summary runs/reason @ test/client.test.mjs:1310"
+      ]
+    },
+    {
+      "hint": "comment",
+      "count": 1,
+      "samples": [
+        "comment box helpers: normalizeCommentsUI, geometric membership, layout refit, header zoom scale & WorkflowCanvas render (#15) @ test/client.test.mjs:1356"
+      ]
+    },
+    {
+      "hint": "loopProgressDi",
+      "count": 1,
+      "samples": [
+        "loopProgressDisplay & WorkflowCanvas unify round/retry/exhausted progress across pill, badge & summary (#17) @ test/client.test.mjs:1504"
+      ]
+    },
+    {
+      "hint": "authoritative",
+      "count": 1,
+      "samples": [
+        "authoritative idle runState never re-locks deriveLeadStatuses or entryRunButtonState into Awaiting Lead @ test/client.test.mjs:1715"
+      ]
+    },
+    {
+      "hint": "loadLang",
+      "count": 1,
+      "samples": [
+        "loadLang auto-detects DSH locale service, falls back to zh/en mapping, and respects manual localStorage override @ test/client.test.mjs:1766"
+      ]
+    }
+  ],
+  "limits": {
+    "maxFiles": 4000,
+    "maxBytes": 2000000,
+    "truncated": false
+  }
+}
