@@ -1,144 +1,128 @@
-# DSH Workspace Tasks
+# DSH 工作区任务
 
-Workspace-first session tasks for DeepSeek Harness: send a task to a new or
-existing session, run it now or wait for another session to finish, and attach
-screenshots or files. The original node-graph canvas remains available as the
-**Advanced canvas**.
+面向 DeepSeek Harness 的工作区优先会话任务：把任务发给新会话或已有会话，立即执行或等另一个会话结束后再执行，并可附带截图或文件。原有节点图画布保留为 **高级画布**。
 
-## Session tasks
+## 会话任务
 
-- Open **Workflow** to start at the workspace card wall, then pick a workspace
-  and a session (archived sessions are hidden by default).
-- A shortcut icon in the session header's right-side utilities opens/focuses
-  Workflow and anchors the session-task panel to the current session; clicking
-  it again while Workflow is the active expanded tab collapses the sidebar.
-- A task chooses a session source (`New session` or `Queue in an existing
-  session`) and, for a new session, a relation (`Parallel · start now` or
-  `Serial · wait for [session/task] to finish`). The wait target sits inline in
-  that row as a width-capped searchable combobox; it accepts a session or an
-  earlier task and shows each option's id.
-- Task input accepts pasted screenshots (Ctrl/Cmd+V), dropped files, and the
-  **+ Attach** picker; attachment-only tasks are supported.
-- From a session, the default is a new session waiting for that session; the
-  workspace task board defaults to new session + parallel. Waiting tasks resume
-  after a reload and do not force-switch the current session.
-- A session created by a task belongs to that task's workspace; the workspace
-  view is refreshed as soon as the session is created. The plugin then moves
-  the new session to the front of the sidebar's manual order for that
-  workspace, so it is visible under the workspace even when the group already
-  has many sessions.
-- Waiting serial tasks appear in the workspace session list. Clicking such a
-  row or a waiting task card opens the composer in edit mode; saving updates
-  the task in place and it keeps waiting. Both the waiting row and the waiting
-  card also have **New task after it** and **Queue in its session** actions
-  that prefill the composer with the matching `afterTaskId` or `inheritJobId`.
-- Task status follows the real session turn: **waiting / starting / started /
-  done / failed / cancelled**. Each launched prompt carries its own request id;
-  when the turn that claimed that message ends, the card settles accordingly
-  (completed → done, aborted → cancelled, error or an incomplete stop →
-  failed with the reason). Reloads keep tracking the same task message.
-- Click a session row's **Canvas** button or **Advanced canvas** in the task
-  panel to open the original graph.
+- 打开 **工作流** 时先进入工作区卡片墙，再选择工作区和会话（默认隐藏已归档会话）。
+- 会话标题栏右侧工具区有快捷图标，用于打开或聚焦工作流并把会话任务面板锚定到当前会话；工作流已是当前展开标签时再点一次，收起右侧栏。
+- 任务选择何时开始（`立即开始` 或 `等 [目标] 结束后`）和在哪里执行（`新会话` 或 `在 [目标] 中`）。等待目标下拉框内嵌在等待方式行内，排队目标下拉框内嵌在会话来源行内；等待模式下两个下拉同时存在、相互独立，每个选项都显示 ID。
+- 任务输入支持粘贴截图（Ctrl/Cmd+V）、拖放文件和 **+ 添加附件** 选择器；支持只有附件的任务。
+- 在会话中打开时默认新建会话并等待当前会话；工作区任务板默认新建会话并立即开始。等待中的任务刷新后仍保留，且不会强制切换当前会话。
+- 任务新建的会话归属该任务所在工作区；会话一创建就刷新工作区视图。插件随后把新会话移到该工作区侧栏手动顺序的最前面，因此即使该分组已有许多会话也能看到。
+- 等待中的串行任务会显示在工作区会话列表里。点击该行或等待任务卡，会用编辑模式打开编辑器；保存后原地更新任务并继续等待。等待行和等待卡都提供 **接在后面新建** 和 **在它的会话中排队** 操作，把对应的 `afterTaskId` 或 `inheritJobId` 填进编辑器。
+- 任务状态跟随真实会话回合：**等待中 / 启动中 / 已启动 / 已完成 / 失败 / 已取消**。每条发出的指令带独立请求 ID；认领该消息的回合结束后，卡片据此结算（完成 → 已完成，中止 → 已取消，出错或未完整结束 → 失败并带原因）。刷新后仍继续追踪同一条任务消息。
+- 点击会话行的 **画布** 按钮或任务面板中的 **高级画布**，可打开原图。
 
-## Advanced canvas
+## 高级画布
 
-A node-graph canvas for orchestrating DSH subagents, docked in the right
-sidebar. Draw a DAG (or load a starter template), enable it, and ask the agent
-to run it — subagent nodes are spawned for real, Lead nodes pause the run and
-are performed by the conversation itself.
+停靠在右侧栏、用来编排 DSH 子代理的节点图画布。画一个 DAG（或加载起步模板），启用后让代理运行它——子代理节点会真正派生，Lead 节点会暂停运行，由当前对话本身完成。
 
-- **Subagent node** (green top bar): spawns a child agent with its own
-  `provider` / `model` / `reasoning effort` / capability scope (`standard` or
-  `minimal`, bounded by the main chat permission mode). Optional **Memory** reuses
-  the node's child session (Latest or pinned past run); optional **Fallback**
-  retries once on another model.
-- **Lead node** (blue top bar): performed by the conversation, never spawned. The
-  entry node carries the overall task; intermediate Lead nodes pause for your
-  decision; `Lead → Lead` stage chains are supported with zero subagent spawns
-  when `role` is filled; a terminal Lead finishes in one shot without an extra
-  callback.
-- **Condition node** (amber top bar): lightweight read-only (`minimal`) branch
-  judge supporting inline-editable binary `if/else` (`Yes` / `No`), multi-way
-  `switch/case` (`+ Case`), and `Single` / `Multi` match modes (including clean
-  zero-match full skip when no branch applies). Unchosen paths are pruned
-  automatically without spawning, and branches can converge back into a shared
-  downstream node or terminal Lead.
-- **Controlled retry loops (`↺`)**: wire a condition branch back to a strict
-  ancestor (or select connected nodes and right-click **`↺ Create loop`**,
-  auto-inserting a condition gate if the tail is a subagent). Loop members get a
-  color-coded outer dashed outline and outer bypass rail with a clickable `↺ ×N`
-  pill (`1–10` retries), resetting only loop members on retry, injecting failure
-  feedback with healthy warm-session reuse, and circuit-breaking to the nearest
-  Lead when exhausted.
-- **Global & per-node `+ Refs`**: every node's top-right title bar supports up to
-  16 reference paths, URLs, or rules automatically deduplicated and injected at
-  run time.
-- **Typed outputs, universal input**: output sockets pick the channel
-  (`prompt` / `structured` / `session` / condition branch); every non-entry node
-  exposes a single universal input (`in`) that accepts any wire and inherits the
-  source colour. Arbitrary cycles are blocked immediately; drag a connected input
-  away to detach its latest forward wire.
-- Inactive nodes (unreachable from entry, blank-role solo chained Leads with no
-  subagent upstream, or dangling dead-end subagents) are drawn dashed and skipped
-  at run time. Reachability stops at inactive Leads unless another active path exists; dangling chains are pruned until stable. Missing links use one yellow badge and a dashed warning border, including on legal terminal agents without disabling them; the tooltip distinguishes warnings from execution exclusions. The yellow badge retains runtime status (including skipped) with truncation to reserve socket-label space. Raw forward cycles and controlled loops broken by inactive-node filtering are reported before execution; runtime traversals cannot pass through skipped Leads.
-- **Horizontal / vertical layout & slim narrow-sidebar UI**: toggle `⇄ Horiz` /
-  `⇅ Vert` (remembered globally for new sessions, saved with custom presets and
-  exported JSON, and undoable; top-in / bottom-out curves + condition `Out R / Out L`);
-  toolbar provides compact `↶` / `↷` Undo/Redo buttons; right-click any node,
-  edge, or blank canvas for context actions (insert on wire, create loop,
-  duplicate/delete, layout, undo/redo) without conflicting with right-drag wire
-  cutting (`>= 6px`). Bottom-right floating `⊡ | 100%` pill handles fit and
-  scrub zoom, and simultaneous pan + wheel zoom stays anchored without drift.
-- **Multi-select, comment boxes & customizable shortcuts**: marquee drag or `Shift`/`Ctrl`+click
-  to multi-select nodes and comments; `Shift+A` adds nodes or comments at cursor, `C` wraps selected nodes in a
-  real-time geometric comment frame (or creates a standalone note on blank canvas — zero extra
-  tokens; new comments default to blue; drag header to move nodes inside, hold `Alt` for box only,
-  `📝` for 6 colors / S-M-L size / zoomed-out title scaling, click the header to select with a
-  blue outline and `Delete` to remove selected comments, auto-refits on auto-layout & direction
-  flip, and persists in presets & JSON export/import), `Shift+D` duplicates selected nodes
-  together with internal wires, `Delete` removes selected, `Ctrl+Z` /
-  `Ctrl+Shift+Z` (`Ctrl+Y`) undo/redo (including node drags, comments, and layout flips),
-  and `Esc` closes popups. Customize bindings under `⋯ → ⌨ Shortcuts`.
-- **Live preset sync**: custom presets sync automatically across already-open
-  sessions (with a manual `↻` refresh button and `H`/`V` direction tags).
-- Click any subagent node's status pill (e.g. `Done ↗`) to jump straight to its
-  live subagent chat pane.
+- **子代理节点**（绿色顶栏）：派生一个子代理，可单独设置 `provider` / `model` / `reasoning effort` / 能力范围（`standard` 或 `minimal`，受主聊天权限模式限制）。可选的 **记忆** 复用该节点的子会话（最新一次或固定的历史运行）；可选的 **回退** 在另一个模型上重试一次。
+- **Lead 节点**（蓝色顶栏）：由当前对话执行，永不派生。入口节点承载整体任务；中间 Lead 节点暂停，等待你的决定；填写 `role` 后支持 `Lead → Lead` 阶段链，且不派生子代理；终端 Lead 一次完成，不需要额外回调。
+- **条件节点**（琥珀色顶栏）：轻量只读（`minimal`）的分支判断，支持可直接内联编辑的二元 `if/else`（`是` / `否`）、多路 `switch/case`（`+ Case`）和 `Single` / `Multi` 匹配模式（包括无分支匹配时干净地整体跳过）。未选中的路径自动裁剪，不派生子代理；分支可以汇合回共享的下游节点或终端 Lead。
+- **受控重试循环（`↺`）**：把条件分支连回严格祖先（或选中相连节点右键 **`↺ 创建循环`**，若尾部是子代理则自动插入条件门）。循环成员有按颜色区分的外侧虚线轮廓和外侧旁路轨，上有可点击的 `↺ ×N` 胶囊（1–10 次重试）；重试时只重置循环成员，注入失败反馈并复用健康的温会话；重试耗尽时熔断到最近的 Lead。
+- **全局与单节点 `+ 引用`**：每个节点右上角标题栏最多支持 16 个引用路径、URL 或规则，运行时自动去重并注入。
+- **类型化输出、通用输入**：输出插口选择通道（`prompt` / `structured` / `session` / 条件分支）；除入口外的每个节点都提供一个通用输入（`in`），接受任意连线并继承源颜色。任意环会立即被阻止；把已连接的输入拖走，可断开它最新的一条前向连线。
+- 非活动节点（从入口不可达、无子代理上游的空白角色单链 Lead，或悬空死胡同子代理）以虚线绘制，运行时跳过。可达性在非活动 Lead 处停止，除非另有活动路径；悬空链反复裁剪直到稳定。缺失连线统一用一个黄色徽标和虚线警告边框标示，合法的终端代理也不例外，但不会因此被禁用；悬浮提示区分警告与执行排除。黄色徽标保留运行时状态（包括“已跳过”），文字截断以给插口标签留出空间。被非活动节点过滤打断的原始前向环和受控循环会在执行前报告；运行时遍历不能穿过被跳过的 Lead。
+- **横/纵布局与窄侧栏精简界面**：切换 `⇄ 横` / `⇅ 纵`（新会话全局记忆；随自定义预设保存并随 JSON 导出；可撤销。上入下出曲线 + 条件 `Out R / Out L`）；工具栏提供紧凑的 `↶` / `↷` 撤销/重做按钮；右键任意节点、连线或画布空白处弹出上下文操作（在连线上插入、创建循环、复制/删除、布局、撤销/重做），不与右键拖拽切线（`>= 6px`）冲突。右下角浮动 `⊡ | 100%` 胶囊处理适配画布与缩放拖拽，同时平移+滚轮缩放保持锚定、不漂移。
+- **多选、注释框与自定义快捷键**：框选拖动或 `Shift`/`Ctrl`+点击，多选节点和注释；`Shift+A` 在光标处添加节点或注释；`C` 把选中节点包进实时几何计算的注释框（或在空白处创建独立便签——不额外耗 token；新注释默认蓝色；拖标题可移动框内节点，按住 `Alt` 仅供框；`📝` 提供 6 种颜色 / S-M-L 尺寸 / 缩小时标题缩放；点击标题以蓝色轮廓选中，`Delete` 删除选中注释；自动布局和方向翻转时自动适配，并保存到预设和 JSON 导入导出）；`Shift+D` 复制选中节点及内部连线；`Delete` 删除选中项；`Ctrl+Z` / `Ctrl+Shift+Z`（`Ctrl+Y`）撤销/重做（包括节点拖动、注释和布局翻转）；`Esc` 关闭弹窗。可在 `⋯ → ⌨ 快捷键` 中自定义。
+- **实时预设同步**：自定义预设会自动同步到已打开的会话之间（有手动 `↻` 刷新按钮和 `H`/`V` 方向标签）。
+- 点击任意子代理节点的状态胶囊（如 `Done ↗`），直接跳到它的实时子代理聊天面板。
 
-## Editing from chat
+## 从聊天编辑
 
-| Tool | Effect |
+| 工具 | 作用 |
 |---|---|
-| `canvas_inspect` | reads the current session canvas (enabled state, active preset name, task, nodes, links, comments) |
-| `canvas_preset` | lists saved user presets & built-in templates (`list`), switches the canvas to a preset/template (`apply`), or enables/disables the canvas in place (`toggle`) — works even while disabled |
-| `canvas_generate` | replaces the canvas with a node/edge/comment sketch |
-| `canvas_patch` | edits in place: update nodes by id, add/remove nodes, links, and comment frames/notes (downstream edits while paused at a Lead preserve completed upstream outputs) |
+| `canvas_inspect` | 读取当前会话画布（启用状态、当前预设名、任务、节点、连线、注释） |
+| `canvas_preset` | 列出已保存的用户预设和内置模板（`list`），把画布切换到某个预设或模板（`apply`），或原地启用/禁用画布（`toggle`）——画布禁用时也可用 |
+| `canvas_generate` | 用节点/连线/注释草图替换画布 |
+| `canvas_patch` | 原地编辑：按 id 更新节点，增删节点、连线、注释框和便签（在 Lead 处暂停时编辑下游，会保留已完成的上游输出） |
 
-`canvas_generate` and `canvas_patch` atomically publish `<workspace>/.dsh/canvas/<session>.json`,
-which the panel polls via `remote.workspaceFiles.stat` (`version`-fingerprinted, pausing while collapsed/hidden and backing off when idle) and applies in merge mode so
-node positions survive.
+`canvas_generate` 和 `canvas_patch` 会原子发布 `<workspace>/.dsh/canvas/<session>.json`，面板通过 `remote.workspaceFiles.stat` 轮询（以 `version` 为指纹，收起或隐藏时暂停，空闲时退避），并以合并模式应用，因此节点位置得以保留。
 
-## Running
+## 运行
 
-- **Event-driven concurrency & task-aware partial resume**: `canvas_workflow` runs subagents in a dynamic concurrency pool (default 4, configurable 1–8 via `⋯` or `maxParallel`), supporting `task` (override the entry task), `reset: true`, `cancel: true`, `retryFailed: true` / `fromNodes` (automatically inheriting the prior run's effective task & constraints while reusing succeeded cache, and discarding stale cache if the task changes), and `clearMemory: true`. While enabled, a compact per-session runtime context routes tasks to the canvas automatically.
-- **Unified & surgical per-node `⏹ Stop` (disabled-canvas isolated)**: A **`⏹ Stop`** button stays visible beside `● ON` (muted while idle or disabled so unrelated main-chat turns never light up Stop or the Entry Lead card; lights up red alongside a compact `⏹` on Entry Lead when an enabled run is active or paused) to interrupt all subagents, cancel the root turn, and clear Lead pauses via `/canvas-stop`. To stop only one stalled node, click the compact red **`⏹`** beside its `● Running ↗` badge (or right-click **`⏹ Stop this node`** → `/canvas-stop <nodeId>`): it marks neutral gray **`Stopped`**, prunes non-Lead exclusive downstream, and lets parallel sibling branches finish and save cache for `retryFailed`.
-- **Lead gates & paused hot-edits**: Intermediate Lead nodes pause with `status: "need-lead"` and report `decisions`, `branchSkipped`, `failed`, `emptyOutputs`, `loops`, `sessions`, and merged `refs`. Editing downstream nodes/edges while paused (via sidebar sync or `canvas_patch`) preserves completed upstream outputs and applies immediately on resume; editing completed upstream nodes, entry `task`, global `refs`, preset, or deleting the waiting Lead resets cleanly to `idle`. Terminal Leads complete directly with `status: "done"` and `finalLead`.
-- **Live retry loops & zero-token Run Summary**: Loop bypass pills and member corner badges track live retry/round progress from Round 1 (`↺ 0/N`, red `↺ Exhausted N/N` on circuit-break, retained after stop/completion). A bottom-left **Summary** pill (also under `⋯ → 📊 Run summary`) displays elapsed time **including the terminal-Lead delivery wait**, per-node duration bars, fallback/session badges, condition verdicts, and loop history with node focus, child-chat jump, and Markdown export — rendered strictly from local `.run.json` telemetry with zero extra tokens.
-- **Terminal-Lead delivery**: `.run.json` `delivery` distinguishes engine completion from a written answer (`delivered` / `aborted` / `failed` / `incomplete` / `empty` / `unknown`), derived by the Host from the root `turn/end.reason`; the canvas shows **Delivering** until then and never offers Stop on a finished run. Finalization extends the published summary total and the terminal Lead's duration by the delivery wait, using `turn/end.time` so cold recovery does not count host downtime.
-- **Live model catalog & error recovery**: Node model dropdowns sync live with DSH Settings (`modelDirectories`, falling back to `remote.models.catalog()`), clear incompatible `reasoning` effort on model switch, extract real `turn/end.reason.error` details via `sessionQuery`, and auto-retry once with default effort on `UNSUPPORTED_REASONING_EFFORT`. Provider headers follow DSH's labels/order (localized `DeepSeek 账号`, raw `openai`), with no forced uppercase.
+- **事件驱动并发与任务感知的部分续跑**：`canvas_workflow` 在动态并发池中运行子代理（默认 4，可在 `⋯` 或 `maxParallel` 中设 1–8），支持 `task`（覆盖入口任务）、`reset: true`、`cancel: true`、`retryFailed: true` / `fromNodes`（自动继承上次运行的有效任务和约束，同时复用成功缓存；任务变更时丢弃过期缓存）和 `clearMemory: true`。启用时，一个紧凑的每会话运行时上下文会把任务自动路由到画布。
+- **统一与单节点精确 `⏹ 停止`（禁用画布时隔离）**：`● ON` 旁始终可见 **`⏹ 停止`** 按钮（空闲或禁用时置灰，避免无关主聊天回合点亮“停止”或入口 Lead 卡；启用中的运行处于活动或暂停时，它在入口 Lead 旁亮红并带紧凑 `⏹`），用于中断全部子代理、取消根回合并清除 Lead 暂停，走 `/canvas-stop`。只想停掉一个卡住的节点，点它 `● Running ↗` 徽标旁的紧凑红色 **`⏹`**（或右键 **`⏹ 停止此节点`** → `/canvas-stop <nodeId>`）：该节点变为中性灰 **`已停止`**，裁剪非 Lead 的独占下游，让并行兄弟分支继续跑完并为 `retryFailed` 保存缓存。
+- **Lead 关卡与暂停时热编辑**：中间 Lead 节点以 `status: "need-lead"` 暂停，并报告 `decisions`、`branchSkipped`、`failed`、`emptyOutputs`、`loops`、`sessions` 和合并后的 `refs`。暂停时编辑下游节点/连线（通过侧栏同步或 `canvas_patch`）会保留已完成的上游输出，恢复时立即生效；编辑已完成的上游节点、入口 `task`、全局 `refs`、预设，或删除等待中的 Lead，会干净地重置为 `idle`。终端 Lead 直接以 `status: "done"` 和 `finalLead` 完成。
+- **实时重试循环与零 token 运行摘要**：循环旁路胶囊和成员角标从第 1 轮开始跟踪实时重试/轮次进度（`↺ 0/N`；熔断时为红色 `↺ Exhausted N/N`，停止或完成后保留）。左下角的 **摘要** 胶囊（也在 `⋯ → 📊 运行摘要` 中）显示包含终端 Lead 交付等待的耗时、逐节点时长条、回退/会话徽标、条件判定和循环历史，并支持节点聚焦、跳转子聊天和导出 Markdown——完全由本地 `.run.json` 遥测渲染，不额外消耗 token。
+- **终端 Lead 交付**：`.run.json` 的 `delivery` 区分“引擎跑完”与“真正写出了回答”（`delivered` / `aborted` / `failed` / `incomplete` / `empty` / `unknown`），由 Host 按根回合 `turn/end.reason` 推导；在此之前画布显示 **交付中**，已完成的运行绝不会再提供“停止”。结算会用 `turn/end.time` 把已发布的摘要总时长和终端 Lead 的时长延长相当于交付等待的时间，所以冷恢复不会把宿主停机时间算进去。
+- **实时模型目录与错误恢复**：节点的模型下拉列表实时同步 DSH 设置（`modelDirectories`，回退到 `remote.models.catalog()`）；切换模型时清掉不兼容的 `reasoning` effort；通过 `sessionQuery` 取到真实的 `turn/end.reason.error` 详情，遇到 `UNSUPPORTED_REASONING_EFFORT` 时用默认 effort 自动重试一次。提供方标题沿用 DSH 的标签与顺序（本地化的 `DeepSeek 账号`、原样的 `openai`），不强制改成大写。
 
-## Memory
+## 记忆
 
-`node id → child session id` is persisted on disk, keyed per session. A node
-with memory on resumes that child (including cold resume after a Host restart);
-if the Host refuses, the record is dropped and the node starts fresh.
+`node id → child session id` 按会话为键持久化到磁盘。开启记忆的节点会恢复该子会话（包括 Host 重启后的冷恢复）；若 Host 拒绝，记录被丢弃，节点重新开始。
 
-## Limits
+## 限制
 
-- Saved presets live in browser storage and do not auto-sync between the Desktop
-  app and `dsh web`, nor across machines (use `⋯ → ⇧ Copy JSON` and `⇩ Import`
-  to share or migrate them; 5 starter templates including conditional branching &
-  retry loop are built in under `☰ Presets`).
-- Lead steps have no child session; they show **Runs in chat** (or **Ready** once upstream finishes).
-- Concurrency defaults to 4 (configurable 1–8 under `⋯`); controlled loops allow up to 1–10 retries per loop (20 global safety cap).
+- 保存的预设存在浏览器存储中，不会在桌面应用与 `dsh web` 之间自动同步，也不跨机器（用 `⋯ → ⇧ 复制 JSON` 和 `⇩ 导入` 共享或迁移；`☰ 预设` 下内置 5 个起步模板，含条件分支和重试循环）。
+- Lead 步骤没有子会话；它们显示 **在聊天中运行**（上游完成后显示 **就绪**）。
+- 并发默认 4（`⋯` 下可设 1–8）；受控循环每个循环最多 1–10 次重试（全局安全上限 20）。
 
-For architecture diagrams and runtime internals, see [MECHANISM.md](MECHANISM.md) ([中文](MECHANISM.zh.md)).
+架构图与运行时内部细节见 [MECHANISM.zh.md](MECHANISM.zh.md)（[英文](MECHANISM.md)）。
+
+## 2026-12-17 用户反馈整理（中文）
+
+本节整理 2026-12-17 用户在本项目全部会话中的批评与纠正，只保留可执行结论和踩坑结果，不逐字收录情绪化措辞。后续改动以本节规则为准；完整视觉参数见 [NOTICE.md](NOTICE.md)，业务验收见 `docs/verify/testcases/business/`。
+
+### 交付与定位
+
+- 改完必须重新构建，并把构建产物同步到用户正在使用的 DSH 实际加载的插件目录，再请用户完全退出重启验证。仓库内构建通过、测试通过，不等于用户已经看到。
+- 用户说“没改好”“重启还是老样子”或“没看到”时，先核对实际加载的插件副本是否等于最新构建，再核对是否改到用户指定的位置。
+- 用户的截图和指出的界面位置就是验收位置；改到别的节点、别的列表或别的区域都算没改。
+- 用户说“一个都没改”时，逐项对账：文字大小、图标大小、对齐、边框位置、颜色是否真的落在用户指的那一处，不许只修其中一项就回话。
+- 只改本插件自己的节点、样式和功能。不要改宿主或其它插件的 DOM、布局、文案和功能，也不要为了对齐去给宿主容器加强制样式。
+- 用户说过、以前的会话里提过的规则，要主动翻历史会话查清楚再动手，不要让用户再重复一遍。
+- 一个地方被指出问题，先全量排查所有同类位置和同类组件（运行方式与执行会话、任务状态结算、会话可见性、文档与用例都要举一反三），一次改完，不等用户逐项点出。
+- 经验坑：曾只更新仓库构建、没有同步桌面 profile 的插件副本，用户多次重启仍看到旧界面；也曾按自己的理解改到别的列表，与用户指出的位置不一致；还曾把运行方式的下拉内嵌后，没把执行会话的同款下拉照做。
+
+### 任务编排
+
+- 第一维是运行方式：立即开始 / 等某个目标结束后。第二维是执行会话：新会话 / 在某个会话中排队。
+- 选并行时，第二维只有新会话并自动锁定。选串行时，先选等待目标（等哪个会话或任务结束），再选第二维。
+- 并行：立即在新会话开始。串行加新会话：等等待目标结束且其会话空闲后，新建会话并开始。
+- 串行加在某个会话中排队：等待目标和排队目标同时存在、相互独立，不是二选一。等等待目标结束且源会话空闲后，向排队目标会话发任务；目标会话正忙时直接进它的队列，不新建会话。
+- 两个目标都用同款可搜索下拉：按名称或 ID 搜索，选项显示 ID，默认本会话，宽度按内容限幅，弹出列表挂文档层，不被侧栏裁切。
+- 两个下拉都内嵌在各自单选项的同一行：
+  - 运行方式：`等 [下拉] 结束后`
+  - 执行会话：`在 [下拉] 中排队`
+- 执行会话行去掉“原会话中排队”字样，也去掉下方“等上面选的目标结束后……”之类的说明文字，只留 `在 [下拉] 中排队`。
+- 运行方式的两个选项只显示动作文字 `立即开始` 和 `等 [下拉] 结束后`，不显示“并行”“串行”字样。
+- 单选项整行文字都可点击并立即切换；不得出现延迟、无响应、选中后又弹回。同一页面多个编辑器实例的单选框 name 必须唯一（按实例加前缀），否则隐藏实例会串组导致选中后弹回。
+- 经验坑：曾把下拉拆成单独一行；只把运行方式的下拉内嵌，没改执行会话的同款下拉；还保留了重复的“原会话中排队”和说明小字；Radio 整行不可点、点后弹回，最终统一为上面两行。
+
+### 侧栏“排队中”入口与上边框
+
+- 在 DSH 左侧底部与“已定时”同一个列表里加入“N 排队中”入口，点击打开排队任务列表；重启后必须真实可见。
+- 同列表内两个入口上下排列，不做左右并排；文字大小、图标大小、对齐与“已定时”一致；两项间距紧凑，视觉上属于同一个 list。
+- 只调本插件“排队中”入口自身和必要的最外层样式；不改“已定时”插件的 DOM、布局、行高、文案和功能，不给宿主容器加强制布局。
+- 动态彩色上边框位于“已定时 / 排队中”共同列表的顶部：不在“工作区”标题下的会话列表，也不在中央排队面板。用户口中的“工作区附近”指共同列表的位置，不要据此把边框画到工作区标题下面。
+- 边框为 2px 细线，蓝→靛→青柔和渐变，各色标 50% 透明，缓慢流动；不用纯蓝、白色或高频闪烁，不喧宾夺主。
+- 经验坑：曾把“排队中”当独立元素调尺寸，导致图标和文字对不上“已定时”；曾把边框加到错误列表；曾把两个入口改成左右并排；曾用白框和纯蓝框，用户都不满意。最终以宿主同列表、上下排列、50% 透明渐变慢速流动为准。
+
+### 会话可见性与任务状态
+
+- 插件新建的会话必须归属任务所在工作区，并出现在 DSH 左侧工作区列表。并行任务启动后要出现；串行任务等完目标、真正建出会话后也要出现。手动排序且工作区超过 5 个会话时，不能被永远排在“显示更多”后面，也不能残留固定（pin）。
+- 等待中的串行任务必须在工作区会话列表可见、可点击编辑，并提供“接在后面新建”和“在它的会话里排队”入口。等待中尚未建会话的任务也要能据此继续串接。
+- 启动中的任务一旦目标会话存在，任务卡就要有“打开会话”按钮，不等启动完成。
+- 任务状态以目标会话的真实回合为准：已启动要变已完成；失败、取消要明确状态和原因。刷新、事件窗口滚出或监听失败后仍要恢复结算，并推进等待它的下游任务，不能永久卡在已启动。
+- 右上角插件图标是开关：面板已打开时再点一次收起。
+- 任务列表最新的在最前（新→旧）。任务内容输入框高度提高一倍；输入框、下拉框、定时等优先复用 DSH 现有样式与能力。
+- 提交按钮用中性文案“确认”，不用“立即执行”。
+- 经验坑：曾把“插件已把会话挂到工作区”当成会话已出现在左侧列表；实际还要刷新工作区快照并调整手动排序；串行任务的新会话同样会落到末尾而看不到。也曾声称等待任务可见、可接续，但界面上没有任何入口，后来才补上。最终按真实会话列表逐项验证可见性，而不是只验证 Host 归属。
+
+### 代码组织与审查
+
+- 公共函数整理进 utils 或共享模块，同类逻辑（两个下拉、状态结算、会话可见性、文档同步）按组件化、模块化举一反三，不重复造轮子。
+- 提交前按批判性视角逐段看 diff，主动找隐患、bug、遗漏，不能只汇报改了什么。
+- 经验坑：同款下拉逻辑先只改了一处，用户要求“执行会话那个也是一样的逻辑”后才补第二处；动手前先搜同类用途，一次改齐。
+
+### 文档与验收
+
+- 文档只改与当前任务相关的部分，保持最小修改（本项目 fork 自上游，不整篇重写风格）。
+- 业务流程、状态机、交互功能、跨标签一致性写入 `docs/verify/testcases/business/` 下的 CSV；视觉、主观体验、实现边界、宿主 DOM 联动写入 [NOTICE.md](NOTICE.md)。
+- CSV 文件名用中文。每条只保留最新标准，用自然语言写一行结论，不写过程流水。
+- 用户情绪化表达、临时试错、已被推翻的方案不写入长期文档；踩坑只在对应位置留一行“经验坑：坑点 → 定位结论 → 最终做法”。每次更新文档都按这个习惯补一行。
+- 本文件（`docs/DETAIL.md`）正文全部使用中文，不夹带英文段落；代码标识、路径、文件名和产品内置英文词除外。
+- 经验坑：曾把已废弃的位置、颜色和过程写进长期文档，用户要求只保留最终规则；验收用例与视觉说明也分开记录，避免彼此混写。
