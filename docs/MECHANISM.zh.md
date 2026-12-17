@@ -145,11 +145,11 @@ Workflow 标签的主流程按“会话”而不是“节点”组织。这里�
 
 1. **入口**：工作区卡片墙 → 工作区会话列表（默认隐藏已归档）→ 点会话进入「会话任务」；会话行右侧的「画布」与任务面板里的「高级画布」进入原来的工作流画布。原画布的节点、执行器和 Lead 语义保持不变，只是不再是主界面。每个会话头部右侧工具位还有插件快捷入口，点击直接打开/聚焦 Workflow 并锚定当前会话。左侧栏通过 `sidebar.panellist`（id `session-jobs`，order 12）注册「排队中」面板，和 `schedules` 同列；行尾数字用 `sidebar.panellist.trailing` 注册，内部 `useWfJobs()` 订阅任务 store，统计 `waiting + launching` 数量（>99 显示 `99+`，为 0 时不渲染）。中间主区域用 `main` keyed slot（同 id）列出所有排队任务，点任务走 `wfOpenSessionWithView` 打开对应会话的会话任务板。
 2. **任务数据**（localStorage `dsh-workflow-canvas:v1:session-jobs`）：
-   - `sessionMode: new | inherit`（界面文案：`新会话` / `原会话中排队`）；排队目标可以是某个已有会话，也可以是前面某个任务（`inheritJobId`）。
-   - 新会话的 `relation`：`now`（并行）、`afterSession`（等某个会话结束）、`afterTask`（等某个任务结束；`afterTaskId` 指向前面某个任务，含仍在等待的任务）。原会话中排队的关系固定为串行。旧版的 `afterJob` 只保留读取与迁移，不再作为新建入口；编辑旧记录时会转成 `afterTask` 或 `afterSession`。
-   - 界面先选**运行方式**：`并行`（`relation: now`，新会话立即开始）或 `串行`（先选等待目标，再选执行会话）；再选**执行会话**：并行时只有 `新会话` 并自动选中，串行时可在 `新会话`（`afterSession` / `afterTask`）与 `原会话中排队`（`inheritSessionId` / `inheritJobId`）之间选。
-   - 等待/排队目标用同一个限宽可搜索组合框：可按名称或 ID 过滤，选项显示 ID，同时列出会话和可用任务；默认选本会话。列表通过 `useDocumentPortal` 挂到文档层，避免被右侧栏裁切。选等待中的任务就是「串一个再串一个」，新任务会在前置任务启动且其会话空闲后才开始。
-   - 默认值：从会话进入任务面板时是 `串行` + `新会话` + 等当前会话结束；工作区任务板是 `并行` + `新会话`（自动选中）。
+   - `sessionMode: new | inherit`（界面文案：`新会话` / `在 [目标] 中排队`）；排队目标可以是某个已有会话，也可以是前面某个任务（`inheritSessionId` / `inheritJobId`）。
+   - `relation`：`now`（并行）、`afterSession`（等某个会话结束）、`afterTask`（等某个任务结束；`afterTaskId` 指向前面某个任务，含仍在等待的任务）。它与 `sessionMode` 相互独立：串行排队任务同时带等待目标和排队目标。旧版的 `afterJob` 只保留读取与迁移，不再作为新建入口；编辑旧记录时会转成 `afterTask` 或 `afterSession`。
+   - 界面先选**运行方式**：`立即开始`（`relation: now`，新会话立即开始）或 `等 [目标] 结束后`（先选等待目标，再选执行会话）；再选**执行会话**：`立即开始` 时只有 `新会话` 并自动选中，`等 [目标] 结束后` 时可在 `新会话` 与 `在 [目标] 中排队` 之间选。
+   - 等待模式下两个限宽可搜索组合框分别嵌在各自单选项行内：`等 [目标] 结束后`（会话或前面任务，默认本会话）与 `在 [目标] 中排队`。两者并列、各自独立，不是互斥二选一。均按名称或 ID 过滤、选项显示 ID，列表通过 `useDocumentPortal` 挂到文档层，避免被右侧栏裁切。选等待中的任务就是「串一个再串一个」，新任务会在等待目标结束且其会话空闲后才进入排队目标。
+   - 默认值：从会话进入任务面板时是 `等当前会话结束后` + `新会话`；工作区任务板是 `立即开始` + `新会话`（自动选中）。
    - `status: waiting | launching | launched | done | failed | cancelled`；每个任务有一个工作区内递增的序号 `seq`，供界面按 `#N` 引用；任务列表按 `seq` 倒序显示（最新在最前），不用往下滚就能看到最新任务。启动中的任务在 `sessions.create` 返回后立即记下目标 `sessionId`，所以卡片在提示发送完成前就能「打开会话」。
    - 任务发出提示时带上自己的 `requestId`，之后保留目标会话的事件窗口，按 `user/message.source.rpcId` 找到这条任务消息，再以它所在 `turn/end` 的原因结算：`completed` → `done`，`aborted` → `cancelled`，`error` / `blocked` / `max-tokens` / `interrupted` / `forked` → `failed`（带上具体原因）。同时保存 `promptSeq`、`turnNumber` 与 `endedAt`，刷新后可接着判断。没有 `requestId` 的旧 `launched` 记录在目标会话连续空闲 650ms 后补记为 `done`；会话已不存在则记为 `failed`。
    - 任务建出的新会话不能只在 Host 上挂进工作区，还必须在左侧工作区列表里看得见。`wfRefreshWorkspaceView` 把会话放进客户端工作区快照后，插件再对它调用 `uiWorkspace.pinSession` 和 `unpinSession`：左侧栏可能处于手动排序，每个工作区默认只显示前 5 个非空会话，其余藏在「展开其余 N 个会话」后面；后台新建的会话原本会被追加到手动顺序末尾。固定在 DSH 里是那个会重写手动顺序、把会话排到最前并立刻触发侧栏重绘的公开操作；随后取消固定只去掉 Host 的固定标记，保留这个位置。全程不切换当前会话。
@@ -161,7 +161,7 @@ Workflow 标签的主流程按“会话”而不是“节点”组织。这里�
    - 等任务：来源任务仍在等待、启动或运行（`launched`）时继续等；来源任务以 `done`、`failed` 或 `cancelled` 结束且有会话后，再按等会话的规则等它的会话空闲后启动。来源任务在启动前就失败或取消（没有会话）时，让依赖它的任务失败。
    - 等会话：轮询会话目录的 `running`；目标不运行并连续稳定 650ms 后启动。
    - 任何新会话任务创建会话后都调用 `wfRefreshWorkspaceView`：用工作区路径解析现有工作区（幂等）并把最新 `sessionIds` 合并进客户端工作区快照，使新会话立即出现在所属工作区下。
-   - 「原会话中排队」接续前面任务时，来源任务处于 `launched` 或 `done` 且已有会话即可进入同一会话排队，不用等整个任务结束。
+   - `在 [目标] 中排队` 的排队目标若是前面任务，那个目标处于 `launched` 或 `done` 且已有会话即可排队，不用等它整个结束；但任务若还设了等待目标，则先等那个目标结束、其会话空闲，再排入目标会话（排队目标本身忙没关系，提示会在 DSH 队列里排队）。
 4. **并发与持久化**：任务执行包在 `navigator.locks` 的独占锁 `dsh-wfc-job:<id>` 中；多个标签页通过 `storage` 事件同步任务列表，避免同一任务被重复启动。等待中的任务在刷新页面后会继续扫描；已经发进 DSH 队列的提示由 DSH 负责执行。
 5. **导航**：点击会话行会用 `uiWorkspace.openSession` 切到该会话，并在 sessionStorage 记下“打开会话任务 / 高级画布”的意图；新会话的 Workflow 标签挂载时消费该意图。目标会话挂载后重试 `sidebarRight.openTab('workflow')` 把标签带回前台。任务启动不会强制切换当前会话，目标会话可从任务卡片上的「打开会话」进入。会话列表里的等待任务行会把该工作区任务面板打开到对应任务的编辑态。会话头部的插件图标是开关：当前会话的右侧栏已展开且当前活动标签就是 Workflow 时，直接收起右侧栏（不写新的打开意图）；否则请求当前会话的 `board` 视图并调用 `sidebarRight.openTab('workflow')`；Workflow 标签已经挂载时由 `wfSubscribePanelIntent` 立即切换，尚未挂载时由新标签在挂载时消费 sessionStorage 意图。
 
