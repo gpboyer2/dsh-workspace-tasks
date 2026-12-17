@@ -12,6 +12,14 @@
       return String((err && err.message) || err || 'unknown error');
     }
 
+    /** 判断 keydown 是否处于输入法组合状态。 */
+    function wfIsComposingEvent(ev) {
+      if (!ev) return false;
+      const native = ev.nativeEvent || ev;
+      return Boolean((native && native.isComposing) || ev.isComposing
+        || ev.keyCode === 229 || (native && native.keyCode === 229));
+    }
+
     function wfGetService(name) {
       try {
         if (hostCtx && typeof hostCtx.get === 'function') {
@@ -83,6 +91,32 @@
       try { await svc.create({ path }); } catch (_e) { /* best effort */ }
     }
 
+    const wfPendingUnpins = new Map();
+
+    /**
+     * A failed unpin leaves the Host pin set, which shows up as a stale pinned session.
+     * Keep retrying in the background so a transient failure never becomes permanent.
+     */
+    function wfBackgroundUnpin(sessionId, ui) {
+      if (!sessionId || !ui || typeof ui.unpinSession !== 'function') return;
+      if (typeof setTimeout !== 'function') return;
+      if (wfPendingUnpins.has(sessionId)) return;
+      const state = { attempts: 0 };
+      wfPendingUnpins.set(sessionId, state);
+      const step = async () => {
+        if (!wfPendingUnpins.has(sessionId)) return;
+        state.attempts += 1;
+        try {
+          await ui.unpinSession(sessionId);
+          wfPendingUnpins.delete(sessionId);
+        } catch (_e) {
+          if (state.attempts >= 10) { wfPendingUnpins.delete(sessionId); return; }
+          setTimeout(step, Math.min(4000, 400 * state.attempts));
+        }
+      };
+      setTimeout(step, 500);
+    }
+
     /** Move a task-created session to the front of the sidebar's saved manual order. */
     async function wfRevealTaskSession(sessionId, service) {
       if (!sessionId) return false;
@@ -95,7 +129,14 @@
         await ui.unpinSession(sessionId);
         return true;
       } catch (_e) {
-        try { await ui.unpinSession(sessionId); return true; } catch (_e2) { return false; }
+        try {
+          await ui.unpinSession(sessionId);
+          return true;
+        } catch (_e2) {
+          // 后台重试取消固定。
+          wfBackgroundUnpin(sessionId, ui);
+          return true;
+        }
       }
     }
 
@@ -210,6 +251,23 @@
     function wfSortJobsBySeq(list) {
       return (Array.isArray(list) ? list : []).slice()
         .sort((a, b) => (Number(a && a.seq) || 0) - (Number(b && b.seq) || 0));
+    }
+
+    /** Task-list order: newest sequence first. */
+    function wfSortJobsNewestFirst(list) {
+      return (Array.isArray(list) ? list : []).slice()
+        .sort((a, b) => (Number(b && b.seq) || 0) - (Number(a && a.seq) || 0));
+    }
+
+    /** Tasks waiting to start or starting right now, newest sequence first. */
+    function wfQueuedJobs(jobs) {
+      const list = Array.isArray(jobs) ? jobs : [];
+      return wfSortJobsNewestFirst(list.filter((j) => j && (j.status === 'waiting' || j.status === 'launching')));
+    }
+
+    /** Compact badge text for a small count. */
+    function wfCountBadgeText(count) {
+      return count > 99 ? '99+' : String(count);
     }
 
     function wfJobPromptShort(text, max) {

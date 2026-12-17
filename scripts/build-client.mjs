@@ -34,6 +34,7 @@ export const FRAGMENTS = [
   '15-workspace-hooks.js',
   '20-workflow-canvas.js',
   '21-workspace.js',
+  '21b-workspace-queue-nav.js',
   '22-workspace-composer.js',
   '99-tail.js',
 ];

@@ -2699,6 +2699,32 @@ test('task composer defaults to a new session and serial after the current sessi
   assert.equal(outside.inheritTarget, '');
 });
 
+test('task lists sort newest first while composer option lists stay chronological', () => {
+  const jobs = [
+    { id: 'j1', seq: 1, workspaceId: 'w1' },
+    { id: 'j3', seq: 3, workspaceId: 'w1' },
+    { id: 'j2', seq: 2, workspaceId: 'w1' },
+  ];
+  assert.equal(Array.from(client.wfSortJobsNewestFirst(jobs), (j) => j.seq).join(','), '3,2,1');
+  assert.equal(Array.from(client.wfSortJobsBySeq(jobs), (j) => j.seq).join(','), '1,2,3');
+});
+
+test('sidebar queued count includes waiting and launching jobs, newest first', () => {
+  assert.equal(client.WF_QUEUE_PANEL_ID, 'session-jobs');
+  const jobs = [
+    { id: 'j1', seq: 1, status: 'waiting' },
+    { id: 'j2', seq: 2, status: 'done' },
+    { id: 'j3', seq: 3, status: 'launching' },
+    { id: 'j4', seq: 4, status: 'launched' },
+    { id: 'j5', seq: 5, status: 'waiting' },
+    { id: 'j6', seq: 6, status: 'failed' },
+    { id: 'j7', seq: 7, status: 'cancelled' },
+  ];
+  assert.equal(Array.from(client.wfQueuedJobs(jobs), (j) => j.id).join(','), 'j5,j3,j1');
+  assert.equal(client.wfQueuedJobs([]).length, 0);
+  assert.equal(client.wfQueuedJobs([{ id: 'j8', seq: 8, status: 'launching' }]).length, 1);
+});
+
 test('chaining from a waiting task prefills a successor or a queue in its future session', () => {
   const waiting = { id: 'j2', seq: 2, workspaceId: 'w1', status: 'waiting', sessionId: '' };
   const after = client.wfJobChainSeed(waiting, 'afterTask', 'w1', 7);
@@ -2749,4 +2775,66 @@ test('attachment summaries and image kind detection use DSH image media types', 
     [{ name: 'a.png' }, { name: 'b.pdf' }, { name: 'c.txt' }, { name: 'd.md' }], false, 3,
   ), 'a.png、b.pdf、c.txt 等 4 个');
   assert.equal(client.wfAttachmentSummary([{ name: 'a.png' }, { name: 'b.pdf' }], true, 3), 'a.png, b.pdf');
+});
+
+test('legacy afterJob migrates to afterTask so a launching source cannot release the wait early', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'src', seq: 1, workspaceId: 'w1', prompt: 'source', sessionMode: 'new', relation: 'now', status: 'launched', sessionId: 's1', requestId: 'r1', sessionTitle: 'S1' },
+    { id: 'dep', seq: 2, workspaceId: 'w1', prompt: 'dependent', sessionMode: 'new', relation: 'afterJob', afterJobId: 'src', status: 'waiting' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const changed = c.wfMigrateLegacyAfterJobJobs();
+  assert.equal(changed, true);
+  const jobs = JSON.parse(store.get(key));
+  const dep = jobs.find((j) => j.id === 'dep');
+  assert.equal(dep.relation, 'afterTask');
+  assert.equal(dep.afterTaskId, 'src');
+  assert.equal(dep.afterJobId, '');
+  // afterTask must keep waiting while the source is not terminal, even though it has a sessionId.
+  const state = c.wfJobDependencyState({ ...c.wfNormalizeJob(dep) });
+  assert.equal(state.waiting, true, 'a launched source with a sessionId is not an idle session');
+  assert.ok(!state.ready && !state.idle && !state.failure);
+});
+
+test('inherit refuses failed/cancelled sources even with a promptSeq', () => {
+  const started = { id: 'a', status: 'launched', sessionId: 's', promptSeq: 5 };
+  assert.equal(client.wfJobSessionUsableForInherit(started), true);
+  assert.equal(client.wfJobSessionUsableForInherit({ ...started, status: 'done' }), true);
+  assert.equal(client.wfJobSessionUsableForInherit({ ...started, status: 'failed' }), false);
+  assert.equal(client.wfJobSessionUsableForInherit({ ...started, status: 'cancelled' }), false);
+  assert.equal(client.wfJobSessionUsableForInherit({ status: 'launched', promptSeq: 5 }), false, 'no sessionId is not usable');
+});
+
+test('turn/end fallback matches persisted seq and declared turn after the window rolls', () => {
+  const events = [
+    { type: 'turn/start', seq: 20, data: { turn: 8 } },
+    { type: 'user/message', seq: 21, data: { source: { kind: 'user', rpcId: 'req-x' } } },
+    { type: 'turn/end', seq: 25, data: { turn: 8, reason: { kind: 'completed' } } },
+    { type: 'turn/end', seq: 30, data: { turn: 9, reason: { kind: 'error', error: { message: 'other' } } } },
+  ];
+  // No user/message for req-x in the window anymore: persisted promptSeq/turnNumber recover it.
+  const rolled = events.filter((e) => e.seq >= 20);
+  assert.ok(client.wfJobPromptTurn(rolled, 'req-x'));
+  const end = client.wfJobTurnEnd(rolled, 21, 8);
+  assert.equal(end.seq, 25);
+  const outcome = client.wfJobTurnOutcome(end.data.reason, 'zh');
+  assert.equal(outcome.status, 'done');
+});
+
+test('a failed unpin still reveals the session and retries cleanup in the background', async () => {
+  let attempts = 0;
+  const ui = {
+    pinSession: async () => {},
+    unpinSession: async () => {
+      attempts += 1;
+      if (attempts <= 2) throw new Error('transient');
+      // third attempt (background) succeeds
+    },
+  };
+  const ok = await client.wfRevealTaskSession('s-x', ui);
+  assert.equal(ok, true, 'reveal succeeded because pin moved the session to the top');
+  assert.equal(attempts, 2, 'two foreground unpin attempts happened');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.ok(attempts >= 3, 'background retry cleaned up the stale pin');
 });

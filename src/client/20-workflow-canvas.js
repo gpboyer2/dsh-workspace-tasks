@@ -2216,7 +2216,7 @@
           if (ev.button === 1 && inside(ev)) ev.preventDefault();
         };
         const onKeyDown = (ev) => {
-          if (ev.isComposing || ev.keyCode === 229 || isDockElementHidden(rootElRef.current)) return;
+          if (wfIsComposingEvent(ev) || isDockElementHidden(rootElRef.current)) return;
           if (ev.code === 'Space' && !isEditable(ev.target)) {
             spaceDown.current = true;
             setSpaceHeld(true);
@@ -2277,7 +2277,7 @@
         const onKey = (ev) => {
           // Ignore IME composition events (e.g. pressing Escape/Enter while selecting Chinese candidates)
           // and ignore shortcuts while this keepMounted session tab is hidden.
-          if (ev.isComposing || ev.keyCode === 229 || isDockElementHidden(rootElRef.current)) return;
+          if (wfIsComposingEvent(ev) || isDockElementHidden(rootElRef.current)) return;
           const act = keyActionsRef.current;
           if (!act) return;
           if (act.recordingAction) {
@@ -4231,7 +4231,7 @@
                     placeholder: t('refsPh'),
                     autoFocus: idx === list.length - 1 && val === '',
                     onKeyDown: (e) => {
-                      if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                      if (wfIsComposingEvent(e)) return;
                       if (e.key === 'Enter' && list.length < 16) {
                         e.preventDefault();
                         addNodeRef(node);
@@ -4364,7 +4364,7 @@
                       onMouseDown: (e) => e.stopPropagation(),
                       onChange: (e) => setPresetName(e.target.value),
                       onKeyDown: (e) => {
-                        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                        if (wfIsComposingEvent(e)) return;
                         if (e.key === 'Enter') savePresetNow();
                       },
                     }),
@@ -5337,7 +5337,7 @@
                         onChange: (e) => updateComment(cm.id, { title: e.target.value.slice(0, 120) }),
                         onBlur: () => setCommentTitleEditId((cur) => (cur === cm.id ? null : cur)),
                         onKeyDown: (e) => {
-                          if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                          if (wfIsComposingEvent(e)) return;
                           if (e.key === 'Enter' || e.key === 'Escape') {
                             e.preventDefault();
                             e.stopPropagation();
@@ -5396,7 +5396,7 @@
                       onChange: (e) => updateComment(cm.id, { body: e.target.value.slice(0, 4000) }),
                       onBlur: () => setCommentBodyEditId((cur) => (cur === cm.id ? null : cur)),
                       onKeyDown: (e) => {
-                        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                        if (wfIsComposingEvent(e)) return;
                         if (e.key === 'Escape') {
                           e.preventDefault();
                           e.stopPropagation();
@@ -5445,7 +5445,7 @@
                       placeholder: t('commentTitlePh'),
                       onChange: (e) => updateComment(cm.id, { title: e.target.value.slice(0, 120) }),
                       onKeyDown: (e) => {
-                        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                        if (wfIsComposingEvent(e)) return;
                         if (e.key === 'Escape') {
                           e.preventDefault();
                           e.stopPropagation();
@@ -5509,7 +5509,7 @@
                     placeholder: t('commentBodyPh'),
                     onChange: (e) => updateComment(cm.id, { body: e.target.value.slice(0, 4000) }),
                     onKeyDown: (e) => {
-                      if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                      if (wfIsComposingEvent(e)) return;
                       if (e.key === 'Escape') {
                         e.preventDefault();
                         e.stopPropagation();
@@ -5692,7 +5692,7 @@
                       },
                       onBlur: () => commitLoopDraft(false),
                       onKeyDown: (e) => {
-                        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                        if (wfIsComposingEvent(e)) return;
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           commitLoopDraft(true);
@@ -6116,7 +6116,7 @@
                         onFocus: () => setSelectedIds([node.id]),
                         onBlur: () => setNodeTitleEditId((cur) => (cur === node.id ? null : cur)),
                         onKeyDown: (e) => {
-                          if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+                          if (wfIsComposingEvent(e)) return;
                           if (e.key === 'Enter' || e.key === 'Escape') {
                             e.preventDefault();
                             e.stopPropagation();

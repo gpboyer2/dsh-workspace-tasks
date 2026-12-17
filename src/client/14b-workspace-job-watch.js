@@ -4,6 +4,10 @@
 
     const wfJobWatches = new Map();
 
+    // 已启动任务的两档结算超时。
+    const WF_JOB_LAUNCHED_FALLBACK_MS = 20000;
+    const WF_JOB_LAUNCHED_OBSERVED_TIMEOUT_MS = 5 * 60 * 1000;
+
     /** DSH's durable turn/end reason → the task's visible terminal state. */
     function wfJobTurnOutcome(reason, lang) {
       const en = lang === 'en';
@@ -60,19 +64,29 @@
       return null;
     }
 
+    /** Find the turn/end that closes this task's prompt, using persisted seq/turn when present. */
+    function wfJobTurnEnd(events, promptSeq, turnNumber) {
+      if (!promptSeq) return null;
+      return events.find((ev) => ev && ev.type === 'turn/end'
+        && Number(ev.seq) > promptSeq
+        && (!turnNumber || Number(ev.data && ev.data.turn) === turnNumber)) || null;
+    }
+
     function wfReleaseJobWatch(id) {
       const watch = wfJobWatches.get(id);
       if (!watch) return;
       watch.released = true;
       wfJobWatches.delete(id);
+      if (watch.poll) { clearInterval(watch.poll); watch.poll = null; }
       if (typeof watch.off === 'function') { try { watch.off(); } catch (_e) { /* listener */ } }
       const ref = watch.ref;
       watch.ref = null;
       if (ref && typeof ref.release === 'function') { try { ref.release(); } catch (_e) { /* ignore */ } }
     }
 
-    function wfCheckJobWatch(watch, source) {
-      if (!watch || watch.released) return;
+    /** 匹配回合结束并通过同一个锁结算任务。 */
+    async function wfCheckJobWatch(watch, source) {
+      if (!watch || watch.released) return false;
       const events = wfJobEventWindow(source);
       let promptSeq = watch.promptSeq;
       let turnNumber = watch.turnNumber;
@@ -85,22 +99,24 @@
           watch.turnNumber = turnNumber;
           const current = wfFindJob(watch.jobId);
           if (current && current.status === 'launched' && current.requestId === watch.requestId) {
+            // Bookkeeping only; the terminal patch below still goes through the lock.
             wfPatchJob(watch.jobId, { promptSeq, turnNumber });
           }
         }
       }
-      if (!promptSeq) return;
-      const end = events.find((ev) => ev && ev.type === 'turn/end'
-        && Number(ev.seq) > promptSeq
-        && (!turnNumber || Number(ev.data && ev.data.turn) === turnNumber));
-      if (!end) return;
+      const end = wfJobTurnEnd(events, promptSeq, turnNumber);
+      if (!end) return false;
       const current = wfFindJob(watch.jobId);
       if (!current || current.status !== 'launched' || current.requestId !== watch.requestId) {
         wfReleaseJobWatch(watch.jobId);
-        return;
+        return false;
       }
       const outcome = wfJobTurnOutcome(end.data && end.data.reason, current.lang);
-      wfPatchJob(watch.jobId, { status: outcome.status, error: outcome.error, endedAt: Date.now() });
+      const ok = await wfSettleJob(watch.jobId, watch.requestId, {
+        status: outcome.status, error: outcome.error, endedAt: Date.now(), promptSeq, turnNumber,
+      });
+      if (ok) wfReleaseJobWatch(watch.jobId);
+      return ok;
     }
 
     /** Keep one event-window watcher per launched task that has a request id. */
@@ -118,8 +134,9 @@
       if (!ref) return false;
       const watch = {
         jobId: job.id, sessionId: job.sessionId, requestId: job.requestId,
+        // 复用持久化序号匹配已滚出窗口的提示。
         promptSeq: Number(job.promptSeq) || 0, turnNumber: Number(job.turnNumber) || 0,
-        released: false, ref, off: null,
+        released: false, ref, off: null, poll: null,
       };
       wfJobWatches.set(job.id, watch);
       Promise.resolve(ref.ready).then((binding) => {
@@ -127,14 +144,19 @@
         const source = binding && binding.eventSource;
         if (!source || typeof source.getSnapshot !== 'function' || typeof source.subscribe !== 'function') {
           wfReleaseJobWatch(job.id);
-          wfKickScheduler(2000);
+          wfKickScheduler(2000, true);
           return;
         }
-        watch.off = source.subscribe(() => wfCheckJobWatch(watch, source));
-        wfCheckJobWatch(watch, source);
+        watch.off = source.subscribe(() => { void wfCheckJobWatch(watch, source); });
+        void wfCheckJobWatch(watch, source);
+        // 定时复查事件窗口。
+        watch.poll = setInterval(() => {
+          if (watch.released) { clearInterval(watch.poll); return; }
+          void wfCheckJobWatch(watch, source);
+        }, 1500);
       }).catch(() => {
         wfReleaseJobWatch(job.id);
-        wfKickScheduler(2000);
+        wfKickScheduler(2000, true);
       });
       return true;
     }
@@ -155,20 +177,36 @@
       return wfJobWatches.size > 0;
     }
 
-    /** Older records have no request id: settle them once their session stays idle. */
+    /** Settle through the lock only if the job is still in this exact launched attempt. */
+    function wfSettleLaunchedFallback(job, patch) {
+      void wfSettleJob(job.id, job.requestId, patch);
+    }
+
+    /** 扫描已启动任务，在会话空闲或消失时兜底结算。 */
     function wfScanLaunchedJobs() {
       let pending = false;
       for (const job of wfJobs.slice()) {
         if (!job || job.status !== 'launched' || !job.sessionId) continue;
-        if (job.requestId && wfJobWatches.has(job.id)) continue;
-        if (job.requestId && wfStartJobWatch(job)) continue;
-        if (job.requestId) { wfKickScheduler(5000); continue; }
+        if (job.requestId && !wfJobWatches.has(job.id)) {
+          if (!wfStartJobWatch(job)) {
+            // No watch available: keep probing so the fallback can still settle it.
+            wfKickScheduler(2000, true);
+          }
+        }
         const state = wfSessionCatalogState(job.sessionId);
+        const elapsed = job.launchedAt ? Date.now() - job.launchedAt : 0;
+        const watch = wfJobWatches.get(job.id);
+        const observed = Boolean(watch && watch.promptSeq);
+        const timeout = observed ? WF_JOB_LAUNCHED_OBSERVED_TIMEOUT_MS : WF_JOB_LAUNCHED_FALLBACK_MS;
         if (!state.known) {
           if (!state.ready) { pending = true; continue; }
-          if (job.launchedAt && Date.now() - job.launchedAt < WF_JOB_IDLE_SETTLE_MS) { pending = true; continue; }
+          if (elapsed < timeout) {
+            wfKickScheduler(Math.max(500, timeout - elapsed), true);
+            pending = true;
+            continue;
+          }
           wfJobRunIdleSince.delete(job.id);
-          wfPatchJob(job.id, {
+          wfSettleLaunchedFallback(job, {
             status: 'failed',
             error: job.lang === 'en' ? 'The target session no longer exists.' : '目标会话不存在或已删除。',
             endedAt: Date.now(),
@@ -176,16 +214,21 @@
           continue;
         }
         if (state.running) { wfJobRunIdleSince.delete(job.id); continue; }
-        if (job.launchedAt && Date.now() - job.launchedAt < WF_JOB_IDLE_SETTLE_MS) { pending = true; continue; }
-        const since = wfJobRunIdleSince.get(job.id);
+        // 会话空闲达到稳定窗口后再结算。
+        const since = wfJobRunIdleSince.get(job.id) || 0;
         if (!since) {
           wfJobRunIdleSince.set(job.id, Date.now());
           pending = true;
           continue;
         }
         if (Date.now() - since < WF_JOB_IDLE_SETTLE_MS) { pending = true; continue; }
+        if (elapsed < timeout) {
+          wfKickScheduler(Math.max(1000, timeout - elapsed), true);
+          pending = true;
+          continue;
+        }
         wfJobRunIdleSince.delete(job.id);
-        wfPatchJob(job.id, { status: 'done', error: '', endedAt: Date.now() });
+        wfSettleLaunchedFallback(job, { status: 'done', error: '', endedAt: Date.now() });
       }
       return pending;
     }

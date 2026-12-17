@@ -106,22 +106,25 @@
       return false;
     }
 
+    /** 合并单个任务的补丁到最新存储。 */
     function wfPatchJob(id, patch) {
+      const stored = wfReadJobs();
       let changed = false;
-      wfJobs = wfJobs.map((j) => {
+      let patched = null;
+      const next = stored.map((j) => {
         if (!j || j.id !== id) return j;
         changed = true;
-        return { ...j, ...patch };
+        patched = wfNormalizeJob({ ...j, ...patch });
+        return patched;
       });
-      if (changed) {
-        const next = wfFindJob(id);
-        if (next && next.status !== 'launched') {
-          wfReleaseJobWatch(id);
-          wfJobRunIdleSince.delete(id);
-        }
-        wfEmitJobs();
+      if (!changed) return null;
+      wfJobs = next;
+      if (patched && patched.status !== 'launched') {
+        wfReleaseJobWatch(id);
+        wfJobRunIdleSince.delete(id);
       }
-      return wfFindJob(id);
+      wfEmitJobs();
+      return patched;
     }
 
     function wfReplaceLocalJob(stored) {
@@ -141,8 +144,11 @@
 
     function wfTrimJobs() {
       const MAX_FINISHED = 80;
-      const active = wfJobs.filter((j) => j && (j.status === 'waiting' || j.status === 'launching'));
-      const finished = wfJobs.filter((j) => j && j.status !== 'waiting' && j.status !== 'launching');
+      // `launched` means admitted but still running; trimming it would drop the record a
+      // live watch needs in order to settle, leaving the task stuck and its chain starved.
+      const isActive = (j) => j && (j.status === 'waiting' || j.status === 'launching' || j.status === 'launched');
+      const active = wfJobs.filter(isActive);
+      const finished = wfJobs.filter((j) => j && !isActive(j));
       if (finished.length <= MAX_FINISHED) return;
       const referenced = new Set();
       for (const j of active) {
@@ -155,7 +161,7 @@
         const j = finished[i];
         if (keep.size < MAX_FINISHED || referenced.has(j.id)) keep.add(j.id);
       }
-      wfJobs = wfJobs.filter((j) => j && (j.status === 'waiting' || j.status === 'launching' || keep.has(j.id)));
+      wfJobs = wfJobs.filter((j) => isActive(j) || keep.has(j.id));
     }
 
     // ---------- scheduler: session jobs, dependencies, cross-tab safety ----------
@@ -175,9 +181,8 @@
     /** A source task whose session can take a queued successor. */
     function wfJobSessionUsableForInherit(src) {
       if (!src || !src.sessionId) return false;
-      if (src.status === 'launched' || src.status === 'done') return true;
-      if (src.status === 'failed' || src.status === 'cancelled') return Boolean(src.promptSeq);
-      return false;
+      // 只接受已启动且未失败的任务会话。
+      return src.status === 'launched' || src.status === 'done';
     }
 
     /** Reject a task link that points to itself, a cycle, or an unavailable source. */
@@ -198,23 +203,20 @@
       return '';
     }
 
-    // Upgrade pre-release afterJob records to afterSession when the source has a session.
+    /** 把旧 afterJob 记录升级为 afterTask。 */
     function wfMigrateLegacyAfterJobJobs() {
       let changed = false;
-      wfJobs = wfJobs.map((job) => {
-        if (!job || job.sessionMode !== 'new' || job.relation !== 'afterJob') return job;
+      for (const job of wfJobs.slice()) {
+        if (!job || job.sessionMode !== 'new' || job.relation !== 'afterJob') continue;
         const src = wfFindJob(job.afterJobId);
-        if (!src || !src.sessionId) return job;
+        if (!src || !src.sessionId) continue;
         changed = true;
-        return {
-          ...job,
-          relation: 'afterSession',
-          afterSessionId: src.sessionId,
-          afterSessionTitle: src.sessionTitle || '',
+        wfPatchJob(job.id, {
+          relation: 'afterTask',
+          afterTaskId: job.afterJobId,
           afterJobId: '',
-        };
-      });
-      if (changed) wfEmitJobs();
+        });
+      }
       return changed;
     }
 
@@ -296,6 +298,7 @@
 
     function wfSchedulerTick() {
       if (!wfRunnerStarted) return;
+      wfTickDueAt = 0;
       wfMigrateLegacyAfterJobJobs();
       wfSyncJobWatches();
       let pending = false;
@@ -307,13 +310,28 @@
       if (pending) wfKickScheduler(700);
     }
 
-    function wfKickScheduler(delay) {
+    let wfTickDueAt = 0;
+    let wfTickHoldUntil = 0;
+
+    /** 安排调度器在 delay 毫秒内运行，backoff 设置最早间隔。 */
+    function wfKickScheduler(delay, backoff) {
       if (!wfRunnerStarted) return;
+      const d = typeof delay === 'number' && delay >= 0 ? delay : 50;
+      const now = Date.now();
+      const urgent = d <= 100;
+      if (backoff) {
+        wfTickHoldUntil = Math.max(wfTickHoldUntil, now + d);
+      }
+      const hold = wfTickHoldUntil > now ? wfTickHoldUntil : 0;
+      const effective = urgent ? now + d : Math.max(now + d, hold);
+      if (!backoff && wfTickTimer && wfTickDueAt && wfTickDueAt <= effective) return;
       if (wfTickTimer) clearTimeout(wfTickTimer);
+      wfTickDueAt = effective;
       wfTickTimer = setTimeout(() => {
         wfTickTimer = null;
+        wfTickDueAt = 0;
         wfSchedulerTick();
-      }, typeof delay === 'number' ? delay : 50);
+      }, Math.max(0, effective - now));
     }
 
     function wfReadStoredJob(id) {
@@ -322,16 +340,44 @@
       } catch (_e) { return null; }
     }
 
-    async function wfWithJobLock(id, fn) {
+    const wfJobChains = new Map();
+
+    async function wfWithWebLock(id, fn) {
       try {
         if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
-          return await navigator.locks.request('dsh-wfc-job:' + id, { ifAvailable: true }, async (lock) => {
-            if (!lock) return false;
-            return await fn();
-          });
+          // 使用可等待的 Web Lock 串行执行。
+          return await navigator.locks.request('dsh-wfc-job:' + id, async () => await fn());
         }
-      } catch (_e) { /* fall through to the in-process guard */ }
+      } catch (_e) { /* fall through to the in-process-only guard */ }
       return await fn();
+    }
+
+    /** Serialize every critical section for a job, in this tab first, then across tabs. */
+    async function wfWithJobLock(id, fn) {
+      const prev = wfJobChains.get(id) || Promise.resolve();
+      let release;
+      const gate = new Promise((resolve) => { release = resolve; });
+      wfJobChains.set(id, gate);
+      await prev;
+      try {
+        return await wfWithWebLock(id, fn);
+      } finally {
+        release();
+        if (wfJobChains.get(id) === gate) wfJobChains.delete(id);
+      }
+    }
+
+    /** Settle a launched job only while storage still shows that exact launched attempt. */
+    async function wfSettleJob(id, requestId, patch) {
+      return wfWithJobLock(id, async () => {
+        const stored = wfReadStoredJob(id);
+        if (!stored || stored.status !== 'launched') return false;
+        if (requestId && String(stored.requestId || '') !== String(requestId || '')) return false;
+        const next = wfPatchJob(id, patch);
+        // 结算后唤醒调度器推进依赖。
+        if (next && next.status !== 'launched') wfKickScheduler(20);
+        return true;
+      });
     }
 
     async function wfExecuteJob(id) {

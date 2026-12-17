@@ -1,6 +1,7 @@
     // === SECTION: constants — tab ids, storage keys, geometry/loop/effect constants, ensureStyles ===
     const TAB_ID = '@local/dsh-workflow-canvas';
     const KIND = 'workflow';
+    const WF_QUEUE_PANEL_ID = 'session-jobs';
     const STORAGE_PREFIX = 'dsh-workflow-canvas:v1:';
     const PRESET_KEY = STORAGE_PREFIX + 'presets';
     const PRESET_CHANGE_EVENT = 'dsh-wc-presets-changed';
@@ -59,10 +60,7 @@
     function ensureStyles() {
       try {
         if (typeof document === 'undefined' || !document.head) return;
-        if (document.getElementById(STYLE_ID)) return;
-        const style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.textContent = [
+        const css = [
           '@keyframes dsh-wc-pulse-ring {',
           '  0%, 100% { box-shadow: 0 0 0 1px rgba(47,129,247,0.45), 0 0 10px rgba(47,129,247,0.16); }',
           '  50% { box-shadow: 0 0 0 2px rgba(47,129,247,0.8), 0 0 18px rgba(47,129,247,0.34); }',
@@ -83,6 +81,10 @@
           '  0%, 100% { opacity: 1; transform: scale(1); }',
           '  50% { opacity: 0.42; transform: scale(0.82); }',
           '}',
+          '@keyframes dsh-wc-list-top {',
+          '  0%, 100% { background-position: 0% 50%; }',
+          '  50% { background-position: 100% 50%; }',
+          '}',
           '.dsh-wc-node { transition: box-shadow 180ms ease, border-color 180ms ease, opacity 180ms ease; }',
           '.dsh-wc-node:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.24); }',
           '.dsh-wc-running-std { animation: dsh-wc-pulse-ring 2.1s ease-in-out infinite; }',
@@ -90,7 +92,27 @@
           '.dsh-wc-topbar-vivid { background-size: 220% 100% !important; animation: dsh-wc-shimmer 1.8s linear infinite; }',
           '.dsh-wc-edge-flow { stroke-dasharray: 8 6; animation: dsh-wc-dash 0.8s linear infinite; }',
           '.dsh-wc-dot-live { display: inline-block; animation: dsh-wc-dot 1.5s ease-in-out infinite; }',
+          // 页脚动作共用容器的上边框样式。
+          '.dsh-wc-footer-list {',
+          '  position: relative;',
+          '}',
+          '.dsh-wc-footer-list::before {',
+          '  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;',
+          '  border-radius: 2px; pointer-events: none;',
+          '  background: linear-gradient(90deg, rgba(96,165,250,0.5) 0%, rgba(139,92,246,0.5) 35%, rgba(56,189,248,0.5) 70%, rgba(96,165,250,0.5) 100%);',
+          '  background-size: 240% 100%;',
+          '  animation: dsh-wc-list-top 5.2s ease-in-out infinite;',
+          '}',
+          '.dsh-wc-queue-entry:hover { background: var(--dsw-alias-interactive-bg-hover-solid); }',
         ].join('\n');
+        const existing = document.getElementById(STYLE_ID);
+        if (existing) {
+          if (existing.textContent !== css) existing.textContent = css;
+          return;
+        }
+        const style = document.createElement('style');
+        style.id = STYLE_ID;
+        style.textContent = css;
         document.head.appendChild(style);
       } catch (_e) { /* non-DOM or restricted host */ }
     }

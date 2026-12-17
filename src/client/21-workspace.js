@@ -46,7 +46,7 @@
       backdrop: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px', boxSizing: 'border-box' },
       label: { display: 'block', fontSize: '11px', color: C.dim, margin: '9px 0 4px' },
       input: { width: '100%', boxSizing: 'border-box', padding: '7px 8px', borderRadius: '7px', border: '1px solid ' + C.border, background: C.base, color: C.text, fontSize: '12px', lineHeight: '18px', fontFamily: 'inherit' },
-      textarea: { width: '100%', boxSizing: 'border-box', minHeight: '72px', resize: 'vertical', padding: '7px 8px', borderRadius: '7px', border: '1px solid ' + C.border, background: C.base, color: C.text, fontSize: '12px', lineHeight: '18px', fontFamily: 'inherit' },
+      textarea: { width: '100%', boxSizing: 'border-box', minHeight: '144px', resize: 'vertical', padding: '7px 8px', borderRadius: '7px', border: '1px solid ' + C.border, background: C.base, color: C.text, fontSize: '12px', lineHeight: '18px', fontFamily: 'inherit' },
       attachRail: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', marginTop: '6px' },
       attachChip: { display: 'flex', alignItems: 'center', gap: '5px', maxWidth: '100%', boxSizing: 'border-box', padding: '4px 5px', border: '1px solid ' + C.border, borderRadius: '8px', background: C.elevated, fontSize: '10px' },
       attachThumb: { width: '36px', height: '36px', display: 'block', objectFit: 'cover', flex: '0 0 auto', borderRadius: '6px', background: C.base },
@@ -180,19 +180,28 @@
       const en = lang === 'en';
       const promptText = wfJobPromptText(job, en);
       const relationLabel = wfJobRelationLabel(job, jobs, sessionsSnap, en);
-      return h('div', { style: { ...WF_UI.row, flexDirection: 'column', alignItems: 'stretch', gap: '5px', cursor: 'default' } },
-        h('button', {
-          type: 'button',
-          style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: 0, border: 0, background: 'transparent', color: C.text, textAlign: 'left', font: 'inherit', cursor: 'pointer' },
-          title: (en ? 'Click to edit this waiting task · ' : '点击编辑这个等待任务 · ') + relationLabel,
-          onClick: onOpen,
+      return h('div', {
+        role: 'button', tabIndex: 0,
+        style: { ...WF_UI.row, flexDirection: 'column', alignItems: 'stretch', gap: '5px', cursor: 'pointer' },
+        title: (en ? 'Click to edit this waiting task · ' : '点击编辑这个等待任务 · ') + relationLabel,
+        onClick: onOpen,
+        onKeyDown: (ev) => {
+          if (wfIsComposingEvent(ev)) return;
+          if (ev.target !== ev.currentTarget) return;
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onOpen(); }
+        },
+        onMouseEnter: (e) => { e.currentTarget.style.borderColor = C.accent; },
+        onMouseLeave: (e) => { e.currentTarget.style.borderColor = C.border; },
+      },
+        h('div', {
+          style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%' },
         },
           h('span', { style: { flex: '0 0 auto', color: C.accent } }, '◷'),
           h('span', { style: WF_UI.rowTitle }, (en ? 'Task ' : '任务 ') + wfJobSeq(job) + ' · ' + wfJobPromptShort(promptText, 32)),
           h('span', { style: WF_UI.badgeOn }, en ? 'waiting' : '等待中'),
         ),
         h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } },
-          h(WfJobChainActions, { job, lang, onChain }),
+          h(WfJobChainActions, { job, lang, onChain, stopPropagation: true }),
         ),
       );
     }
@@ -257,7 +266,7 @@
       const activeJobs = wsJobs.filter((j) => j.status === 'waiting' || j.status === 'launching').length;
       const waitingJobs = filter === 'archived'
         ? []
-        : wfSortJobsBySeq(wsJobs.filter((j) => j && j.status === 'waiting'));
+        : wfSortJobsNewestFirst(wsJobs.filter((j) => j && j.status === 'waiting'));
       const seg = (key, label, count) => h('button', {
         type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
         onClick: () => setFilter(key),
@@ -342,6 +351,7 @@
         onClick: editable ? beginEdit : undefined,
         onKeyDown: editable
           ? (ev) => {
+            if (wfIsComposingEvent(ev)) return;
             if (ev.target !== ev.currentTarget) return;
             if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); beginEdit(); }
           }
@@ -402,7 +412,7 @@
 
     function WfJobList({ workspaceId, lang, jobs, sessionsSnap, onOpenSession, onEditJob, onChainJob }) {
       const en = lang === 'en';
-      const list = wfSortJobsBySeq((jobs || []).filter((j) => j && j.workspaceId === workspaceId));
+      const list = wfSortJobsNewestFirst((jobs || []).filter((j) => j && j.workspaceId === workspaceId));
       const finished = list.filter((j) => j.status !== 'waiting' && j.status !== 'launching').length;
       return h('div', { style: { marginTop: '4px' } },
         h('div', { style: WF_UI.sectionTitle },
@@ -418,8 +428,8 @@
             key: job.id, job, jobs: list, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
           }))
           : h('div', { style: WF_UI.empty },
-            en ? 'No tasks yet. Use the composer above: pick a new session or queue in an existing session, then choose parallel or serial.'
-              : '还没有任务。用上面的输入区：选新会话或原会话中排队，再选并行或串行。'),
+            en ? 'No tasks yet. Use the composer above: pick parallel or serial first, then where the task runs.'
+              : '还没有任务。用上面的输入区：先选并行或串行，再选任务在哪执行。'),
       );
     }
 

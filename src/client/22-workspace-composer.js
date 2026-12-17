@@ -81,6 +81,8 @@
         if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
       }, [open, active]);
       const onMenuKeyDown = (ev) => {
+        // 输入法组合期间忽略确认与关闭键。
+        if (wfIsComposingEvent(ev)) return;
         ev.stopPropagation();
         if (ev.key === 'Escape') {
           ev.preventDefault();
@@ -211,6 +213,10 @@
       ];
       const canInherit = inheritOptions.length > 0;
       const initial = wfJobComposerInitialState(editing ? editJob : null, editing ? null : seed, anchorSessionId);
+      const [runMode, setRunMode] = useState(
+        initial.sessionMode === 'inherit' || initial.relation === 'afterSession' || initial.relation === 'afterTask'
+          ? 'serial' : 'parallel',
+      );
       const [sessionMode, setSessionMode] = useState(initial.sessionMode);
       const [inheritTarget, setInheritTarget] = useState(initial.inheritTarget);
       const [relation, setRelation] = useState(initial.relation);
@@ -360,7 +366,6 @@
         addDraftFiles(files);
       };
       const sessionSelectLabel = (s) => (s.isAnchor ? (en ? 'This session · ' : '本会话 · ') : (en ? 'Session · ' : '会话 · ')) + s.title + (s.archived ? (en ? ' · archived' : ' · 已归档') : '');
-      const jobSessionLabel = (j) => (en ? 'Task #' : '任务 #') + j.seq + (en ? ' session' : ' 的会话') + (j.sessionId ? '' : (en ? ' (pending)' : '（待创建）'));
       const submit = async () => {
         if (submitRef.current) return;
         if (attachmentsLoading) { setErr(en ? 'Attachments are still loading.' : '附件还在加载，请稍等。'); return; }
@@ -369,7 +374,13 @@
         if (attachments.some((att) => !att || !att.file)) { setErr(en ? 'Attachment data is missing; remove it before saving.' : '有附件数据已丢失，请先移除再保存。'); return; }
         if (!workspace) { setErr(en ? 'Workspace is unavailable.' : '工作区不可用。'); return; }
         let input;
-        if (sessionMode === 'inherit') {
+        if (runMode === 'parallel') {
+          input = {
+            workspaceId, workspaceTitle: wfWorkspaceLabel(workspace), prompt: text, attachments,
+            sessionMode: 'new', relation: 'now',
+            lang: en ? 'en' : 'zh', sourceSessionId: anchorSessionId || '',
+          };
+        } else if (sessionMode === 'inherit') {
           if (!inheritTarget) { setErr(en ? 'Pick the session to queue in.' : '请选择要在哪个会话中排队。'); return; }
           if (!inheritOptions.some((o) => o.value === inheritTarget)) { setErr(en ? 'That session is no longer available.' : '这个会话已不可用。'); return; }
           const cut = inheritTarget.indexOf(':');
@@ -390,6 +401,7 @@
             if (!afterTaskId) { setErr(en ? 'Pick the task to wait for.' : '请选择要等待的任务。'); return; }
             if (!jobChoices.some((j) => j.id === afterTaskId)) { setErr(en ? 'That task is no longer available.' : '这个任务已不可用。'); return; }
           }
+          if (settledRelation === 'now') { setErr(en ? 'Pick what to wait for.' : '请选择要等待的对象。'); return; }
           const afterTitle = settledRelation === 'afterSession' ? (wfSessionTitleOf(sessionsSnap, afterSessionId, '')) : '';
           input = {
             workspaceId, workspaceTitle: wfWorkspaceLabel(workspace), prompt: text, attachments,
@@ -426,31 +438,60 @@
           setBusy(false);
         }
       };
-      const selectStyle = WF_UI.input;
-      const waitTargetValue = relation === 'afterTask' && afterTaskId
-        ? 'job:' + afterTaskId
-        : (afterSessionId ? 'session:' + afterSessionId : '');
+      const waitTargetValue = sessionMode === 'inherit'
+        ? String(inheritTarget || '')
+        : (relation === 'afterTask' && afterTaskId ? 'job:' + afterTaskId : (afterSessionId ? 'session:' + afterSessionId : ''));
       const canSerial = sessionChoices.length > 0 || jobChoices.length > 0;
+      const chooseParallel = () => {
+        setRunMode('parallel');
+        setSessionMode('new');
+        setRelation('now');
+        setErr('');
+      };
       const chooseSerial = () => {
         if (!canSerial) return;
-        if (relation === 'afterSession' && afterSessionId && sessionChoices.some((s) => s.id === afterSessionId)) return;
-        if (relation === 'afterTask' && afterTaskId && jobChoices.some((j) => j.id === afterTaskId)) return;
-        if (afterSessionId && sessionChoices.some((s) => s.id === afterSessionId)) { setRelation('afterSession'); return; }
-        if (afterTaskId && jobChoices.some((j) => j.id === afterTaskId)) { setRelation('afterTask'); return; }
+        setRunMode('serial');
+        setErr('');
+        if (sessionMode === 'inherit' && inheritTarget && inheritOptions.some((o) => o.value === inheritTarget)) return;
+        if (sessionMode === 'new' && (relation === 'afterSession' || relation === 'afterTask')) return;
+        if (afterSessionId && sessionChoices.some((s) => s.id === afterSessionId)) { setSessionMode('new'); setRelation('afterSession'); return; }
+        if (afterTaskId && jobChoices.some((j) => j.id === afterTaskId)) { setSessionMode('new'); setRelation('afterTask'); return; }
+        if (inheritTarget && inheritOptions.some((o) => o.value === inheritTarget)) { setSessionMode('inherit'); return; }
+        setSessionMode('new');
         if (sessionChoices.length) { setRelation('afterSession'); setAfterSessionId(sessionChoices[0].id); return; }
         setRelation('afterTask');
         setAfterTaskId(jobChoices[0].id);
       };
+      const chooseNewSession = () => {
+        if (sessionMode === 'new') return;
+        const value = String(inheritTarget || '');
+        if (value.indexOf('job:') === 0) { setRelation('afterTask'); setAfterTaskId(value.slice(4)); }
+        else if (value.indexOf('session:') === 0) { setRelation('afterSession'); setAfterSessionId(value.slice(8)); }
+        else if (anchorSessionId) { setRelation('afterSession'); setAfterSessionId(anchorSessionId); }
+        setSessionMode('new');
+        setRunMode('serial');
+        setErr('');
+      };
+      const chooseInherit = () => {
+        if (!canInherit || sessionMode === 'inherit') return;
+        const fallback = anchorSessionId ? 'session:' + anchorSessionId : (inheritOptions[0] ? inheritOptions[0].value : '');
+        setInheritTarget(String(waitTargetValue || '') || fallback);
+        setSessionMode('inherit');
+        setRunMode('serial');
+        setErr('');
+      };
       const onWaitTargetChange = (value) => {
         setErr('');
-        if (String(value).indexOf('job:') === 0) {
+        const text = String(value || '');
+        if (sessionMode === 'inherit') { setInheritTarget(text); return; }
+        if (text.indexOf('job:') === 0) {
           setRelation('afterTask');
-          setAfterTaskId(String(value).slice(4));
+          setAfterTaskId(text.slice(4));
           return;
         }
-        if (String(value).indexOf('session:') === 0) {
+        if (text.indexOf('session:') === 0) {
           setRelation('afterSession');
-          setAfterSessionId(String(value).slice(8));
+          setAfterSessionId(text.slice(8));
           return;
         }
         setRelation('now');
@@ -486,8 +527,8 @@
             ? (en ? 'Edit waiting task ' : '编辑等待中的任务 ') + wfJobSeq(editJob)
             : (en ? 'Add a session task' : '添加会话任务')),
         h('div', { style: WF_UI.hint },
-          en ? 'Queue in an existing session means continue in that exact session (same context, no subagent). Tasks without a dependency run in parallel; tasks set to wait for a session or task are serial.'
-            : '原会话中排队 = 在那个会话里接着干，同一份上下文，不新开子代理。没设依赖的任务并行；选了「串行 · 等 … 结束后」的任务串行。',
+          en ? 'First choose parallel or serial. Parallel starts immediately in a new session; serial waits for the target you pick, then runs where you choose below.'
+            : '先选并行或串行。并行 = 立即在新会话开始；串行 = 等选定目标结束后，再到下面选是在新会话开始还是原会话排队。',
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '9px 0 4px' } },
           h('label', { style: { ...WF_UI.label, margin: 0 } }, en ? 'What to do' : '任务内容'),
@@ -532,75 +573,80 @@
             : (en ? 'Paste a screenshot (Ctrl/Cmd+V), drop files here, or use Attach. Attachments are sent with the task when it starts.'
               : '可直接粘贴截图（Ctrl/Cmd+V）、把文件拖进来，或点「＋ 附件」。附件会在任务启动时一起发给目标会话。'),
         ),
-        h('div', { style: WF_UI.label }, en ? 'Session' : '会话'),
-        h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: () => setSessionMode('new') },
+        h('div', { style: WF_UI.label }, en ? 'Run mode' : '运行方式'),
+        h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: chooseParallel },
           h('input', {
-            type: 'radio', name: radioPrefix + '-session-mode',
-            checked: sessionMode === 'new', onChange: () => setSessionMode('new'),
+            type: 'radio', name: radioPrefix + '-run-mode',
+            checked: runMode === 'parallel', onChange: chooseParallel,
           }),
-          h('span', null, en ? 'New session' : '新会话'),
+          h('span', null, en ? 'Parallel · start now' : '并行 · 立即开始'),
         ),
         h('label', {
-          style: { ...WF_UI.radioRow, opacity: canInherit ? 1 : 0.5, cursor: canInherit ? 'pointer' : 'default' },
-          onClick: () => { if (canInherit) setSessionMode('inherit'); },
+          style: { ...WF_UI.radioRow, cursor: canSerial ? 'pointer' : 'default', opacity: canSerial ? 1 : 0.5 },
+          onClick: chooseSerial,
         },
           h('input', {
-            type: 'radio', name: radioPrefix + '-session-mode', checked: sessionMode === 'inherit', disabled: !canInherit,
-            onChange: () => { if (canInherit) setSessionMode('inherit'); },
+            type: 'radio', name: radioPrefix + '-run-mode', checked: runMode === 'serial', disabled: !canSerial,
+            onChange: chooseSerial,
           }),
-          h('span', null, en ? 'Queue in an existing session' : '原会话中排队', canInherit ? '' : (en ? ' (no session or task yet)' : '（还没有可排队的会话或任务）')),
+          h('span', null, en ? 'Serial' : '串行'),
         ),
-        sessionMode === 'inherit' ? h('div', { style: { marginLeft: '20px' } },
-          h('select', {
-            style: selectStyle, value: inheritTarget,
-            onChange: (e) => { setInheritTarget(e.target.value); setErr(''); },
-          },
-            sessionChoices.length ? h('optgroup', { label: en ? 'Sessions' : '会话' },
-              sessionChoices.map((s) => h('option', { key: s.id, value: 'session:' + s.id }, sessionSelectLabel(s))),
-            ) : null,
-            jobChoices.length ? h('optgroup', { label: en ? 'Earlier tasks' : '前面的任务' },
-              jobChoices.map((j) => h('option', { key: j.id, value: 'job:' + j.id }, jobSessionLabel(j))),
-            ) : null,
-          ),
-          h('div', { style: WF_UI.hint },
-            en ? 'This task is serial: it queues in that session (waiting for its current work to finish; picking an earlier task waits for that task to enter the session first).'
-              : '这是串行：会在那个会话里排队接着执行（会话在跑就等这一轮结束；接在前面任务后面会等它的提示进入会话后接着跑）。',
-          ),
-        ) : h('div', { style: { marginLeft: '20px' } },
-          h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: () => setRelation('now') },
-            h('input', {
-              type: 'radio', name: radioPrefix + '-relation',
-              checked: relation === 'now', onChange: () => setRelation('now'),
-            }),
-            h('span', null, en ? 'Parallel · start now' : '并行 · 立即开始'),
-          ),
-          h('div', { style: { ...WF_UI.radioRow, alignItems: 'center', gap: '5px' } },
+        runMode === 'serial' && sessionMode === 'new' ? h('div', {
+          style: { ...WF_UI.radioRow, alignItems: 'center', gap: '5px', marginLeft: '20px' },
+        },
+          h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'wait for' : '等'),
+          h(WfWaitTargetPicker, {
+            value: waitTargetValue, options: waitTargetChoices, portal,
+            onChange: onWaitTargetChange, disabled: !canSerial || busy,
+            placeholder: en ? 'Pick a target…' : '选择等待对象…',
+            searchPlaceholder: en ? 'Search name or ID…' : '搜索名称或 ID…',
+            noResultsText: en ? 'No matches' : '没有匹配项',
+            unavailableText: en ? 'Unavailable target' : '等待对象已不可用',
+          }),
+          h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'to finish' : '结束后'),
+        ) : null,
+        h('div', { style: WF_UI.label }, en ? 'Where it runs' : '执行会话'),
+        runMode === 'parallel'
+          ? h('div', { style: { marginLeft: '20px' } },
+            h('span', { style: { ...WF_UI.badgeOn, display: 'inline-block' } }, en ? 'New session · automatic' : '新会话 · 自动选中'),
+            h('div', { style: WF_UI.hint },
+              en ? 'A parallel task always starts in a fresh session, so this dimension has only one choice.'
+                : '并行任务总是在新会话中立即开始，这一维只有「新会话」，已自动选中。'),
+          )
+          : h(React.Fragment, null,
+            h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: chooseNewSession },
+              h('input', {
+                type: 'radio', name: radioPrefix + '-session-mode',
+                checked: sessionMode === 'new', onChange: chooseNewSession,
+              }),
+              h('span', null, en ? 'New session' : '新会话'),
+            ),
             h('label', {
-              style: { display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', cursor: canSerial ? 'pointer' : 'default', opacity: canSerial ? 1 : 0.5 },
-              onClick: chooseSerial,
+              style: { ...WF_UI.radioRow, opacity: canInherit ? 1 : 0.5, cursor: canInherit ? 'pointer' : 'default' },
+              onClick: chooseInherit,
             },
               h('input', {
-                type: 'radio', name: radioPrefix + '-relation', checked: relation === 'afterSession' || relation === 'afterTask', disabled: !canSerial,
-                onChange: chooseSerial,
+                type: 'radio', name: radioPrefix + '-session-mode', checked: sessionMode === 'inherit', disabled: !canInherit,
+                onChange: chooseInherit,
               }),
-              h('span', null, en ? 'Serial · wait for' : '串行 · 等'),
+              h('span', null, en ? 'Queue in an existing session' : '原会话中排队', canInherit ? '' : (en ? ' (no session or task yet)' : '（还没有可排队的会话或任务）')),
             ),
-            h(WfWaitTargetPicker, {
-              value: waitTargetValue, options: waitTargetChoices, portal,
-              onChange: onWaitTargetChange, disabled: !canSerial || busy,
-              placeholder: en ? 'Pick a target…' : '选择等待对象…',
-              searchPlaceholder: en ? 'Search name or ID…' : '搜索名称或 ID…',
-              noResultsText: en ? 'No matches' : '没有匹配项',
-              unavailableText: en ? 'Unavailable target' : '等待对象已不可用',
-            }),
-            h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'to finish' : '结束后'),
+            sessionMode === 'inherit' ? h('div', { style: { marginLeft: '20px' } },
+              h(WfWaitTargetPicker, {
+                value: waitTargetValue, options: waitTargetChoices, portal,
+                onChange: onWaitTargetChange, disabled: busy,
+                placeholder: en ? 'Pick a session or task…' : '选择会话或任务…',
+                searchPlaceholder: en ? 'Search name or ID…' : '搜索名称或 ID…',
+                noResultsText: en ? 'No matches' : '没有匹配项',
+                unavailableText: en ? 'Unavailable target' : '等待对象已不可用',
+              }),
+              h('div', { style: WF_UI.hint },
+                en ? 'The task queues in that session (or the chosen task’s session) and runs there in order; no new session is created.'
+                  : '任务会在那个会话（或所选任务的会话）里按顺序排队执行，不新建会话。'),
+            ) : h('div', { style: { ...WF_UI.hint, marginLeft: '20px' } },
+              en ? 'The task waits for the target above, then starts in a fresh session.'
+                : '任务等上面的目标结束后，在新会话里开始。'),
           ),
-          (relation === 'afterSession' || relation === 'afterTask')
-            ? h('div', { style: { ...WF_UI.hint, marginLeft: '20px' } },
-              en ? 'A session target waits for that session to be idle; a task target waits for that task to finish. Either way, this task then starts in a new session.'
-                : '选会话 = 等那个会话空闲；选任务 = 等那个任务跑完。满足后再在新会话里开始。')
-            : null,
-        ),
         err ? h('div', { style: { color: '#e5534b', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '10px' } },
           editing ? h('button', {
