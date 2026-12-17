@@ -1,7 +1,7 @@
 {
-  "name": "dsh-workflow-canvas",
+  "name": "dsh-workspace-tasks",
   "version": "1.8.0",
-  "description": "A visual multi-agent workflow canvas for DeepSeek Harness — parallel subagents, conditional branching, controlled retry loops, Lead gates & zero-token run summaries in the sidebar.",
+  "description": "Workspace-first session task orchestration for DeepSeek Harness — run tasks in new or existing sessions, in parallel or queued after another session, with attachments, plus the advanced multi-agent workflow canvas.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -25,10 +25,13 @@
     "README.zh.md"
   ],
   "license": "MIT",
-  "author": "Wasabi2575",
-  "homepage": "https://github.com/Wasabi2575/dsh-workflow-canvas#readme",
+  "author": "gpboyer2",
+  "contributors": [
+    "Wasabi2575 (original dsh-workflow-canvas)"
+  ],
+  "homepage": "https://github.com/gpboyer2/dsh-workspace-tasks#readme",
   "bugs": {
-    "url": "https://github.com/Wasabi2575/dsh-workflow-canvas/issues"
+    "url": "https://github.com/gpboyer2/dsh-workspace-tasks/issues"
   },
   "keywords": [
     "dsh",
@@ -41,11 +44,14 @@
     "canvas",
     "node-graph",
     "ai-agents",
-    "agent-orchestration"
+    "agent-orchestration",
+    "workspace",
+    "session",
+    "tasks"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Wasabi2575/dsh-workflow-canvas.git"
+    "url": "git+https://github.com/gpboyer2/dsh-workspace-tasks.git"
   },
   "engines": {
     "dsh": "^0.3.0-rc.1"

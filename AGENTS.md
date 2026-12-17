@@ -1,6 +1,8 @@
-# dsh-workflow-canvas — Agent Rules
+# dsh-workspace-tasks — Agent Rules
 
-Repository-level constraints and architecture map for developing `dsh-workflow-canvas`, a DeepSeek Harness (DSH) sidebar workflow canvas plugin.
+Repository-level constraints and architecture map for developing `dsh-workspace-tasks`, a DeepSeek Harness (DSH) workspace-first session task plugin whose original workflow canvas remains as the advanced canvas.
+
+This is an independent project deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s `dsh-workflow-canvas`; thanks to the original author. The legacy tab/storage identifiers (`@local/dsh-workflow-canvas`, `dsh-workflow-canvas:v1:*`, the `dsh-workflow-canvas` IndexedDB database) are intentionally kept for upgrade compatibility — do not rename them without a migration.
 
 > Note: `AGENTS.md` is a repository contributor/dev-agent guide and is excluded from npm publishing by `package.json`'s `"files"` whitelist. Do not confuse it with `skills/workflow-canvas/SKILL.md`, which is the user-facing DSH plugin skill shipped in the package.
 

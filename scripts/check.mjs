@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency repository health & regression gate for dsh-workflow-canvas.
+ * Zero-dependency repository health & regression gate for dsh-workspace-tasks.
  * Run via `npm run check` (also executed in GitHub Actions CI).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -111,7 +111,7 @@ function loadClientTestExports(clientSrc) {
   return { loaded, exports: mod.__test };
 }
 
-console.log('Running dsh-workflow-canvas repository checks...\n');
+console.log('Running dsh-workspace-tasks repository checks...\n');
 
 // 0. client.js must match the concatenation build of src/client/*.js (no hand-edited generated file)
 {

@@ -181,17 +181,17 @@ export function apply(ctx) {
   ctx.inject(['skills'], (scope) => {
       try {
         scope.effect(() => scope.skills.registerProvider(() => ({
-          name: 'dsh-workflow-canvas',
+          name: 'dsh-workspace-tasks',
           async list() {
             return {
               candidates: [{
                 name: SKILL_NAME,
                 description: SKILL_DESCRIPTION,
                 invocation: { modelInvocable: true, userInvocable: true },
-                provider: 'dsh-workflow-canvas',
+                provider: 'dsh-workspace-tasks',
                 source: 'bundled',
                 rank: 0,
-                locator: 'dsh-workflow-canvas/skills/workflow-canvas/SKILL.md',
+                locator: 'dsh-workspace-tasks/skills/workflow-canvas/SKILL.md',
               }],
               complete: true,
             };

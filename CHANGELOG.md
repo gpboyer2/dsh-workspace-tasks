@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes to `dsh-workflow-canvas` are documented here.
+All notable changes to `dsh-workspace-tasks` are documented here.
 This project follows [Semantic Versioning](https://semver.org/) and the
 [Keep a Changelog](https://keepachangelog.com/) format.
 
 [中文更新日志](CHANGELOG.zh.md)
+
+## [Unreleased]
+
+### Changed
+
+- **Independent project**: the customized workspace-task work is now maintained as `dsh-workspace-tasks`, deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas). Thanks to the original author.
+- **Workspace session tasks** are the main flow; the original visual workflow canvas remains available as **Advanced canvas**, and existing legacy storage/tab identifiers are kept so saved tasks, attachments and preferences survive the rename.
 
 ## [1.8.0] - 2026-12-14
 

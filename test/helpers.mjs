@@ -53,7 +53,7 @@ export function loadClientTestExports(storageMap, stateOverrides = {}) {
   let stateIndex = 0;
   vm.runInNewContext(CLIENT_CODE, sandbox);
   assert.ok(loaded, 'client module registered');
-  assert.equal(loaded.id, 'dsh-workflow-canvas', 'module id matches published package name');
+  assert.equal(loaded.id, 'dsh-workspace-tasks', 'module id matches published package name');
   const mod = loaded.factory((name) => {
     if (name === 'react') {
       return {

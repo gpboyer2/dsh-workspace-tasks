@@ -53,7 +53,7 @@
     const FX_LEVELS = ['minimal', 'standard', 'vivid'];
     const PARALLEL_KEY = STORAGE_PREFIX + 'maxParallel';
     const PARALLEL_STEPS = [1, 2, 4, 6, 8];
-    const STYLE_ID = 'dsh-workflow-canvas-styles';
+    const STYLE_ID = 'dsh-workspace-tasks-styles';
 
     /** Inject scoped CSS keyframes once; never touches host selectors. */
     function ensureStyles() {

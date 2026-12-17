@@ -1,13 +1,16 @@
-# DSH Workflow Canvas
+# DSH Workspace Tasks
 
-[![npm version](https://img.shields.io/npm/v/dsh-workflow-canvas)](https://www.npmjs.com/package/dsh-workflow-canvas)
-[![CI](https://github.com/Wasabi2575/dsh-workflow-canvas/actions/workflows/test.yml/badge.svg)](https://github.com/Wasabi2575/dsh-workflow-canvas/actions/workflows/test.yml)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/Wasabi2575/dsh-workflow-canvas)
+> Deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas). Thanks to the original author for laying the foundation.
+
+[![CI](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml/badge.svg)](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/gpboyer2/dsh-workspace-tasks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3fb950.svg)](LICENSE)
 
 English | [中文](README.zh.md) | [Mechanism & Architecture](docs/MECHANISM.md)
 
-Turn multi-agent orchestration in DSH into a visual node graph: each card is an AI role, each wire defines who feeds whom, and pressing **● ON** lets you run the whole pipeline straight from chat.
+Run and schedule DeepSeek Harness session tasks from a workspace-first sidebar panel: send a task to a new or existing session, run it in parallel or after another session finishes, and attach screenshots or files. The original visual multi-agent workflow canvas remains available as **Advanced canvas**.
+
+The **Advanced canvas** turns multi-agent orchestration in DSH into a visual node graph: each card is an AI role, each wire defines who feeds whom, and pressing **● ON** lets you run the whole pipeline straight from chat.
 
 - **Real parallelism**: Independent nodes run concurrently (default 4, configurable 1–8 under `⋯`), and newly unblocked downstream nodes start the instant their inputs finish.
 - **Conditional branching & controlled retry loops**: Drop a **Condition** node anywhere to route downstream (`✓ Yes` / `✕ No` or multi-way `switch/case`), or wire a branch back upstream (or right-click selected nodes → **`↺ Create loop`**) for bounded feedback-driven retries that circuit-break to Lead when exhausted.
@@ -21,9 +24,7 @@ Turn multi-agent orchestration in DSH into a visual node graph: each card is an 
 
 Requires DeepSeek Harness **0.3.0-rc.1** or newer within the 0.3.x line (`engines.dsh: "^0.3.0-rc.1"`).
 
-- **From the plugin market** — open **Plugins → Discover**, search *"workflow canvas"*, and install ([catalog PR #17180](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/17180)).
-- **From npm** — install `dsh-workflow-canvas` from the **Plugins** panel or via `plugin_manager` / `dsh` CLI (`install_bundle`).
-- **From source** — clone this repo and install it via **Plugins → Add plugin** pointing at the local folder.
+- **From GitHub** — install `github:gpboyer2/dsh-workspace-tasks#<commit>` via `plugin_manager` (`install_bundle`), or clone this repo and install it through **Plugins → Add plugin** pointing at the local folder.
 
 Once enabled, open the **`Workflow`** tab in the right sidebar.
 

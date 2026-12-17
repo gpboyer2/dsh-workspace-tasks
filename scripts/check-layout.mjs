@@ -68,7 +68,7 @@ const isEnvFile = (base) => base === '.env' || base.startsWith('.env.');
 const problems = [];
 const rel = (abs) => path.relative(REPO_ROOT, abs) || '.';
 
-/** 解析 docs/agents/LAYOUT.md 里第一棵以 dsh-workflow-canvas/ 开头的目录树 */
+/** 解析 docs/agents/LAYOUT.md 里第一棵以 dsh-workspace-tasks/ 开头的目录树 */
 function parseAgentTree() {
   if (!fs.existsSync(LAYOUT_MD)) {
     problems.push('找不到 docs/agents/LAYOUT.md，无法校验目录布局');
@@ -77,10 +77,10 @@ function parseAgentTree() {
 
   const lines = fs.readFileSync(LAYOUT_MD, 'utf8').split('\n');
   const start = lines.findIndex(
-    (line, i) => line.trim().startsWith('```') && lines.slice(i + 1, i + 4).join('\n').includes('dsh-workflow-canvas/'),
+    (line, i) => line.trim().startsWith('```') && lines.slice(i + 1, i + 4).join('\n').includes('dsh-workspace-tasks/'),
   );
   if (start === -1) {
-    problems.push('docs/agents/LAYOUT.md 里找不到目录树代码块（应包含 dsh-workflow-canvas/）');
+    problems.push('docs/agents/LAYOUT.md 里找不到目录树代码块（应包含 dsh-workspace-tasks/）');
     return { dirs: new Set(), files: new Set(), rootFiles: new Set() };
   }
 

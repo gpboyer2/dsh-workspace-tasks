@@ -29,7 +29,7 @@
 三秒判定法：先问「这个东西属于哪个已登记用途」，找到就用那一个位置；一个都找不到，才允许新建，而且必须先写进下面的目录树、再创建目录。
 
 ```
-dsh-workflow-canvas/
+dsh-workspace-tasks/
 ├── AGENTS.md                    仓库开发约束与架构地图
 ├── README.md                    英文说明
 ├── README.zh.md                 中文说明

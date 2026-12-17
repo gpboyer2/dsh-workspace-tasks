@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Workflow canvas",
-    "description": "Visually orchestrate subagents, conditional branching, Lead gates, controlled retry loops & zero-token run summaries.",
+    "title": "Workspace tasks",
+    "description": "Workspace-first session task panel for DeepSeek Harness — run tasks in new or existing sessions, in parallel or after another session, with attachments, plus the advanced multi-agent workflow canvas. Deeply customized from @Wasabi2575's dsh-workflow-canvas; thanks to the original author.",
     "detail": "docs/DETAIL.md"
   }
 }

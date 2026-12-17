@@ -1,13 +1,16 @@
-# DSH Workflow Canvas（可视化工作流画布）
+# DSH Workspace Tasks（工作区任务）
 
-[![npm version](https://img.shields.io/npm/v/dsh-workflow-canvas)](https://www.npmjs.com/package/dsh-workflow-canvas)
-[![CI](https://github.com/Wasabi2575/dsh-workflow-canvas/actions/workflows/test.yml/badge.svg)](https://github.com/Wasabi2575/dsh-workflow-canvas/actions/workflows/test.yml)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/Wasabi2575/dsh-workflow-canvas)
+> 本项目基于 [@Wasabi2575](https://github.com/Wasabi2575) 的 [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas) 深度定制改造，特此鸣谢原作者。
+
+[![CI](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml/badge.svg)](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/gpboyer2/dsh-workspace-tasks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3fb950.svg)](LICENSE)
 
 中文 | [English](README.md) | [工作机制与架构原理](docs/MECHANISM.zh.md)
 
-把 DSH 的多智能体协作画成一张直观的流程图：每个卡片是一名负责具体工作的 AI，连线决定「谁先做、结果交给谁」，点一下启用就能在聊天里直接开跑。
+从右侧边栏的 **Workflow** 标签进入工作区任务面板：把任务发给新会话或已有会话，可并行立即开始，也可等某个会话结束后再执行；支持给任务附带截图与文件。原项目的可视化多智能体工作流画布保留为 **高级画布**。
+
+**高级画布** 把 DSH 的多智能体协作画成一张直观的流程图：每个卡片是一名负责具体工作的 AI，连线决定「谁先做、结果交给谁」，点一下启用就能在聊天里直接开跑。
 
 - **真并行**：互相不依赖的卡片会自动同时开工（默认 4 路并发，可在 `⋯` 菜单按需调节 1–8 路），跑完一个立刻推进下游，不用干等。
 - **条件分支 & 失败回环重试**：放入 **条件节点** 即可根据上游执行结果自动分流（`✓ 是` / `✕ 否` 或多路 `switch/case`），更支持将条件分支连回上游（或多选节点右键「`↺ 设为回环`」）组成**带反馈的受控重试循环**，达上限自动熔断并汇总转交 Lead。
@@ -21,9 +24,7 @@
 
 需要 DeepSeek Harness **0.3.0-rc.1** 或 0.3.x 内的更新版本（`engines.dsh: "^0.3.0-rc.1"`）。
 
-- **从插件市场安装** —— 打开 **插件 → 发现（Discover）**，搜索 *"workflow canvas"* 安装（目录 PR：[#17180](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/17180)）。
-- **从 npm 安装** —— 在 **插件** 面板，或用 `plugin_manager` / `dsh` CLI 的 `install_bundle` 安装 `dsh-workflow-canvas`。
-- **从源码安装** —— 克隆仓库后，通过 **插件 → 添加插件（Add plugin）** 指向本地目录即可。
+- **从 GitHub 安装** —— 用 `plugin_manager`（`install_bundle`）安装 `github:gpboyer2/dsh-workspace-tasks#<commit>`；或克隆仓库后，通过 **插件 → 添加插件（Add plugin）** 指向本地目录。
 
 启用插件后，右侧边栏会出现 **`Workflow`** 标签页。
 

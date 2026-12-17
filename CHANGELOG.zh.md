@@ -1,10 +1,17 @@
 # 更新日志
 
-记录 `dsh-workflow-canvas` 的重要变更。版本号遵循
+记录 `dsh-workspace-tasks` 的重要变更。版本号遵循
 [Semantic Versioning](https://semver.org/)，格式参考
 [Keep a Changelog](https://keepachangelog.com/)。
 
 [English changelog](CHANGELOG.md)
+
+## [Unreleased]
+
+### 变更
+
+- **独立项目**：本项目的定制改造成果现以 `dsh-workspace-tasks` 维护，基于 [@Wasabi2575](https://github.com/Wasabi2575) 的 [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas) 深度定制，特此鸣谢原作者。
+- **工作区会话任务**成为主流程；原可视化工作流画布保留为 **高级画布**，并沿用旧的存储 / 标签页标识，确保既有任务、附件和偏好不因改名丢失。
 
 ## [1.8.0] - 2026-12-14
 

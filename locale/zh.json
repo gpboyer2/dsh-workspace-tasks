@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "工作流画布",
-    "description": "可视化编排多子代理、条件分支、Lead 拍板、可控回环重试与零 Token 执行复盘。",
+    "title": "工作区任务",
+    "description": "以工作区为中心的会话任务面板：把任务排进新会话或已有会话，支持并行/等待依赖与附件，并保留高级多智能体工作流画布。基于 @Wasabi2575 的 dsh-workflow-canvas 深度改造，特此鸣谢原作者。",
     "detail": "docs/DETAIL.md"
   }
 }

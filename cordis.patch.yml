@@ -1,4 +1,4 @@
 - insert:
-    - id: dsh-workflow-canvas
-      name: 'dsh-workflow-canvas'
+    - id: dsh-workspace-tasks
+      name: 'dsh-workspace-tasks'
       config: {}
