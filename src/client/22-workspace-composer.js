@@ -117,6 +117,7 @@
         h('div', {
           style: { position: 'fixed', inset: 0, zIndex: 8990, background: 'transparent' },
           onMouseDown: () => closeMenu(false),
+          onClick: (ev) => ev.stopPropagation(),
         }),
         h('div', {
           ref: menuRef,
@@ -129,6 +130,7 @@
             background: C.elevated, color: C.text, boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
           },
           onKeyDown: onMenuKeyDown,
+          onClick: (ev) => ev.stopPropagation(),
         },
           h('input', {
             ref: searchRef, type: 'search', value: query, placeholder: searchPlaceholder,
@@ -164,7 +166,7 @@
           ref: triggerRef, type: 'button', disabled: disabled || list.length === 0,
           'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false',
           title: triggerTitle,
-          onClick: open ? () => closeMenu(false) : openMenu,
+          onClick: (ev) => { ev.stopPropagation(); if (open) closeMenu(false); else openMenu(); },
           style: {
             ...WF_UI.input, display: 'inline-flex', alignItems: 'center', gap: '6px',
             width: 'auto', maxWidth: 'min(240px, 100%)', minWidth: '100px', flex: '0 1 auto',
@@ -208,15 +210,12 @@
         && j.status !== 'failed' && j.status !== 'cancelled'
         && (!editingId || !wfJobDependsOn(j.id, editingId, jobs))));
       const inheritOptions = [
-        ...sessionChoices.map((s) => ({ value: 'session:' + s.id, kind: 'session', id: s.id })),
-        ...jobChoices.map((j) => ({ value: 'job:' + j.id, kind: 'job', id: j.id })),
+        ...sessionChoices.map((s) => ({ value: wfLinkTargetValue('session', s.id), kind: 'session', id: s.id })),
+        ...jobChoices.map((j) => ({ value: wfLinkTargetValue('job', j.id), kind: 'job', id: j.id })),
       ];
       const canInherit = inheritOptions.length > 0;
       const initial = wfJobComposerInitialState(editing ? editJob : null, editing ? null : seed, anchorSessionId);
-      const [runMode, setRunMode] = useState(
-        initial.sessionMode === 'inherit' || initial.relation === 'afterSession' || initial.relation === 'afterTask'
-          ? 'serial' : 'parallel',
-      );
+      const [runMode, setRunMode] = useState(initial.runMode);
       const [sessionMode, setSessionMode] = useState(initial.sessionMode);
       const [inheritTarget, setInheritTarget] = useState(initial.inheritTarget);
       const [relation, setRelation] = useState(initial.relation);
@@ -236,11 +235,11 @@
       attachmentsRef.current = attachments;
       // Keep derived selects on a valid value as sessions/jobs appear or disappear.
       useEffect(() => {
-        if (sessionMode === 'inherit') {
-          if (inheritTarget && inheritOptions.some((o) => o.value === inheritTarget)) return;
-          const first = anchorSessionId ? ('session:' + anchorSessionId) : (inheritOptions[0] ? inheritOptions[0].value : '');
+        if (sessionMode === 'inherit' && (!inheritTarget || !inheritOptions.some((o) => o.value === inheritTarget))) {
+          const first = anchorSessionId
+            ? wfLinkTargetValue('session', anchorSessionId)
+            : (inheritOptions[0] ? inheritOptions[0].value : '');
           setInheritTarget(first);
-          return;
         }
         if (relation === 'afterSession' && afterSessionId && !sessionChoices.some((s) => s.id === afterSessionId)) setAfterSessionId('');
         if (relation === 'afterTask' && afterTaskId && !jobChoices.some((j) => j.id === afterTaskId)) setAfterTaskId('');
@@ -375,24 +374,18 @@
         if (!workspace) { setErr(en ? 'Workspace is unavailable.' : '工作区不可用。'); return; }
         let input;
         if (runMode === 'parallel') {
-          input = {
-            workspaceId, workspaceTitle: wfWorkspaceLabel(workspace), prompt: text, attachments,
-            sessionMode: 'new', relation: 'now',
-            lang: en ? 'en' : 'zh', sourceSessionId: anchorSessionId || '',
-          };
-        } else if (sessionMode === 'inherit') {
-          if (!inheritTarget) { setErr(en ? 'Pick the session to queue in.' : '请选择要在哪个会话中排队。'); return; }
-          if (!inheritOptions.some((o) => o.value === inheritTarget)) { setErr(en ? 'That session is no longer available.' : '这个会话已不可用。'); return; }
-          const cut = inheritTarget.indexOf(':');
-          const kind = inheritTarget.slice(0, cut);
-          const id = inheritTarget.slice(cut + 1);
-          input = {
-            workspaceId, workspaceTitle: wfWorkspaceLabel(workspace), prompt: text, attachments,
-            sessionMode: 'inherit', inheritSessionId: kind === 'session' ? id : '', inheritJobId: kind === 'job' ? id : '',
-            relation: 'inherit', lang: en ? 'en' : 'zh', sourceSessionId: anchorSessionId || '',
-          };
+          input = wfJobComposerInput({
+            workspaceId,
+            workspaceTitle: wfWorkspaceLabel(workspace),
+            prompt: text,
+            attachments,
+            runMode,
+            lang: en ? 'en' : 'zh',
+            sourceSessionId: anchorSessionId || '',
+          });
         } else {
-          const settledRelation = relation === 'afterTask' ? 'afterTask' : (relation === 'afterSession' ? 'afterSession' : 'now');
+          // Serial always picks a wait target first; the destination is a separate, independent choice.
+          const settledRelation = wfJobRelationValue(relation);
           if (settledRelation === 'afterSession') {
             if (!afterSessionId) { setErr(en ? 'Pick the session to wait for.' : '请选择要等待的会话。'); return; }
             if (!sessionChoices.some((s) => s.id === afterSessionId)) { setErr(en ? 'That session is no longer available.' : '这个会话已不可用。'); return; }
@@ -403,14 +396,25 @@
           }
           if (settledRelation === 'now') { setErr(en ? 'Pick what to wait for.' : '请选择要等待的对象。'); return; }
           const afterTitle = settledRelation === 'afterSession' ? (wfSessionTitleOf(sessionsSnap, afterSessionId, '')) : '';
-          input = {
-            workspaceId, workspaceTitle: wfWorkspaceLabel(workspace), prompt: text, attachments,
-            sessionMode: 'new', relation: settledRelation,
-            afterTaskId: settledRelation === 'afterTask' ? afterTaskId : '',
-            afterSessionId: settledRelation === 'afterSession' ? afterSessionId : '',
+          if (sessionMode === 'inherit') {
+            if (!inheritTarget) { setErr(en ? 'Pick the session to queue in.' : '请选择要在哪个会话中排队。'); return; }
+            if (!inheritOptions.some((o) => o.value === inheritTarget)) { setErr(en ? 'That session is no longer available.' : '这个会话已不可用。'); return; }
+          }
+          input = wfJobComposerInput({
+            workspaceId,
+            workspaceTitle: wfWorkspaceLabel(workspace),
+            prompt: text,
+            attachments,
+            runMode,
+            sessionMode,
+            relation: settledRelation,
+            inheritTarget,
+            afterTaskId,
+            afterSessionId,
             afterSessionTitle: afterTitle,
-            lang: en ? 'en' : 'zh', sourceSessionId: anchorSessionId || '',
-          };
+            lang: en ? 'en' : 'zh',
+            sourceSessionId: anchorSessionId || '',
+          });
         }
         submitRef.current = true;
         setBusy(true);
@@ -438,70 +442,66 @@
           setBusy(false);
         }
       };
-      const waitTargetValue = sessionMode === 'inherit'
-        ? String(inheritTarget || '')
-        : (relation === 'afterTask' && afterTaskId ? 'job:' + afterTaskId : (afterSessionId ? 'session:' + afterSessionId : ''));
+      const waitTargetValue = relation === 'afterTask' && afterTaskId
+        ? wfLinkTargetValue('job', afterTaskId)
+        : (relation === 'afterSession' && afterSessionId ? wfLinkTargetValue('session', afterSessionId) : '');
       const canSerial = sessionChoices.length > 0 || jobChoices.length > 0;
       const chooseParallel = () => {
         setRunMode('parallel');
-        setSessionMode('new');
-        setRelation('now');
         setErr('');
       };
       const chooseSerial = () => {
         if (!canSerial) return;
         setRunMode('serial');
         setErr('');
-        if (sessionMode === 'inherit' && inheritTarget && inheritOptions.some((o) => o.value === inheritTarget)) return;
-        if (sessionMode === 'new' && (relation === 'afterSession' || relation === 'afterTask')) return;
-        if (afterSessionId && sessionChoices.some((s) => s.id === afterSessionId)) { setSessionMode('new'); setRelation('afterSession'); return; }
-        if (afterTaskId && jobChoices.some((j) => j.id === afterTaskId)) { setSessionMode('new'); setRelation('afterTask'); return; }
-        if (inheritTarget && inheritOptions.some((o) => o.value === inheritTarget)) { setSessionMode('inherit'); return; }
-        setSessionMode('new');
+        if (relation === 'afterSession' && afterSessionId && sessionChoices.some((s) => s.id === afterSessionId)) return;
+        if (relation === 'afterTask' && afterTaskId && jobChoices.some((j) => j.id === afterTaskId)) return;
         if (sessionChoices.length) { setRelation('afterSession'); setAfterSessionId(sessionChoices[0].id); return; }
-        setRelation('afterTask');
-        setAfterTaskId(jobChoices[0].id);
+        if (jobChoices.length) { setRelation('afterTask'); setAfterTaskId(jobChoices[0].id); }
       };
       const chooseNewSession = () => {
-        if (sessionMode === 'new') return;
-        const value = String(inheritTarget || '');
-        if (value.indexOf('job:') === 0) { setRelation('afterTask'); setAfterTaskId(value.slice(4)); }
-        else if (value.indexOf('session:') === 0) { setRelation('afterSession'); setAfterSessionId(value.slice(8)); }
-        else if (anchorSessionId) { setRelation('afterSession'); setAfterSessionId(anchorSessionId); }
         setSessionMode('new');
         setRunMode('serial');
         setErr('');
       };
       const chooseInherit = () => {
         if (!canInherit || sessionMode === 'inherit') return;
-        const fallback = anchorSessionId ? 'session:' + anchorSessionId : (inheritOptions[0] ? inheritOptions[0].value : '');
-        setInheritTarget(String(waitTargetValue || '') || fallback);
+        const fallback = anchorSessionId
+          ? wfLinkTargetValue('session', anchorSessionId)
+          : (inheritOptions[0] ? inheritOptions[0].value : '');
+        setInheritTarget(String(inheritTarget || '') || fallback);
         setSessionMode('inherit');
         setRunMode('serial');
         setErr('');
       };
       const onWaitTargetChange = (value) => {
         setErr('');
-        const text = String(value || '');
-        if (sessionMode === 'inherit') { setInheritTarget(text); return; }
-        if (text.indexOf('job:') === 0) {
+        setRunMode('serial');
+        const target = wfParseLinkTarget(value);
+        if (target.kind === 'job') {
           setRelation('afterTask');
-          setAfterTaskId(text.slice(4));
+          setAfterTaskId(target.id);
           return;
         }
-        if (text.indexOf('session:') === 0) {
+        if (target.kind === 'session') {
           setRelation('afterSession');
-          setAfterSessionId(text.slice(8));
+          setAfterSessionId(target.id);
           return;
         }
         setRelation('now');
+      };
+      const onQueueTargetChange = (value) => {
+        setErr('');
+        setInheritTarget(String(value || ''));
+        setSessionMode('inherit');
+        setRunMode('serial');
       };
       const waitJobLabel = (j) => (en ? 'Task ' : '任务 ') + wfJobSeq(j) + (j.status === 'waiting' ? (en ? ' (waiting)' : '（等待中）') : '');
       const waitTargetChoices = [];
       for (const s of sessionChoices) {
         const label = sessionSelectLabel(s);
         waitTargetChoices.push({
-          value: 'session:' + s.id,
+          value: wfLinkTargetValue('session', s.id),
           label,
           id: s.id,
           search: [label, s.id, en ? 'session' : '会话', s.isAnchor ? (en ? 'this session' : '本会话') : ''].join(' '),
@@ -511,7 +511,7 @@
         const label = waitJobLabel(j);
         const jobSessionTitle = j.sessionId ? wfSessionTitleOf(sessionsSnap, j.sessionId, '') : '';
         waitTargetChoices.push({
-          value: 'job:' + j.id,
+          value: wfLinkTargetValue('job', j.id),
           label,
           id: j.id + (j.sessionId ? ' · ' + j.sessionId : ''),
           search: [label, j.id, j.sessionId || '', jobSessionTitle, Number(j.seq) || ''].join(' '),
@@ -527,8 +527,8 @@
             ? (en ? 'Edit waiting task ' : '编辑等待中的任务 ') + wfJobSeq(editJob)
             : (en ? 'Add a session task' : '添加会话任务')),
         h('div', { style: WF_UI.hint },
-          en ? 'First choose parallel or serial. Parallel starts immediately in a new session; serial waits for the target you pick, then runs where you choose below.'
-            : '先选并行或串行。并行 = 立即在新会话开始；串行 = 等选定目标结束后，再到下面选是在新会话开始还是原会话排队。',
+          en ? 'First choose when to start — immediately, or after a target finishes — then where it runs.'
+            : '先选什么时候开始：立即开始，或等某个目标结束后；再选在哪个会话执行。',
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '9px 0 4px' } },
           h('label', { style: { ...WF_UI.label, margin: 0 } }, en ? 'What to do' : '任务内容'),
@@ -579,22 +579,17 @@
             type: 'radio', name: radioPrefix + '-run-mode',
             checked: runMode === 'parallel', onChange: chooseParallel,
           }),
-          h('span', null, en ? 'Parallel · start now' : '并行 · 立即开始'),
+          h('span', null, en ? 'Start now' : '立即开始'),
         ),
         h('label', {
-          style: { ...WF_UI.radioRow, cursor: canSerial ? 'pointer' : 'default', opacity: canSerial ? 1 : 0.5 },
+          style: { ...WF_UI.radioRow, alignItems: 'center', gap: '5px', minWidth: 0, cursor: canSerial ? 'pointer' : 'default', opacity: canSerial ? 1 : 0.5 },
           onClick: chooseSerial,
         },
           h('input', {
             type: 'radio', name: radioPrefix + '-run-mode', checked: runMode === 'serial', disabled: !canSerial,
             onChange: chooseSerial,
           }),
-          h('span', null, en ? 'Serial' : '串行'),
-        ),
-        runMode === 'serial' && sessionMode === 'new' ? h('div', {
-          style: { ...WF_UI.radioRow, alignItems: 'center', gap: '5px', marginLeft: '20px' },
-        },
-          h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'wait for' : '等'),
+          h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'Wait for' : '等'),
           h(WfWaitTargetPicker, {
             value: waitTargetValue, options: waitTargetChoices, portal,
             onChange: onWaitTargetChange, disabled: !canSerial || busy,
@@ -604,7 +599,7 @@
             unavailableText: en ? 'Unavailable target' : '等待对象已不可用',
           }),
           h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'to finish' : '结束后'),
-        ) : null,
+        ),
         h('div', { style: WF_UI.label }, en ? 'Where it runs' : '执行会话'),
         runMode === 'parallel'
           ? h('div', { style: { marginLeft: '20px' } },
@@ -622,30 +617,25 @@
               h('span', null, en ? 'New session' : '新会话'),
             ),
             h('label', {
-              style: { ...WF_UI.radioRow, opacity: canInherit ? 1 : 0.5, cursor: canInherit ? 'pointer' : 'default' },
+              style: { ...WF_UI.radioRow, alignItems: 'center', gap: '5px', minWidth: 0, opacity: canInherit ? 1 : 0.5, cursor: canInherit ? 'pointer' : 'default' },
               onClick: chooseInherit,
             },
               h('input', {
                 type: 'radio', name: radioPrefix + '-session-mode', checked: sessionMode === 'inherit', disabled: !canInherit,
                 onChange: chooseInherit,
               }),
-              h('span', null, en ? 'Queue in an existing session' : '原会话中排队', canInherit ? '' : (en ? ' (no session or task yet)' : '（还没有可排队的会话或任务）')),
-            ),
-            sessionMode === 'inherit' ? h('div', { style: { marginLeft: '20px' } },
+              h('span', { style: { whiteSpace: 'nowrap' } }, en ? 'in' : '在'),
               h(WfWaitTargetPicker, {
-                value: waitTargetValue, options: waitTargetChoices, portal,
-                onChange: onWaitTargetChange, disabled: busy,
+                value: String(inheritTarget || ''), options: waitTargetChoices, portal,
+                onChange: onQueueTargetChange, disabled: !canInherit || busy,
                 placeholder: en ? 'Pick a session or task…' : '选择会话或任务…',
                 searchPlaceholder: en ? 'Search name or ID…' : '搜索名称或 ID…',
                 noResultsText: en ? 'No matches' : '没有匹配项',
-                unavailableText: en ? 'Unavailable target' : '等待对象已不可用',
+                unavailableText: en ? 'Unavailable target' : '排队目标已不可用',
               }),
-              h('div', { style: WF_UI.hint },
-                en ? 'The task queues in that session (or the chosen task’s session) and runs there in order; no new session is created.'
-                  : '任务会在那个会话（或所选任务的会话）里按顺序排队执行，不新建会话。'),
-            ) : h('div', { style: { ...WF_UI.hint, marginLeft: '20px' } },
-              en ? 'The task waits for the target above, then starts in a fresh session.'
-                : '任务等上面的目标结束后，在新会话里开始。'),
+              h('span', { style: { whiteSpace: 'nowrap' } },
+                en ? (canInherit ? '' : ' (no session or task yet)') : ('中排队' + (canInherit ? '' : '（还没有可排队的会话或任务）'))),
+            ),
           ),
         err ? h('div', { style: { color: '#e5534b', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '10px' } },

@@ -2725,7 +2725,7 @@ test('sidebar queued count includes waiting and launching jobs, newest first', (
   assert.equal(client.wfQueuedJobs([{ id: 'j8', seq: 8, status: 'launching' }]).length, 1);
 });
 
-test('chaining from a waiting task prefills a successor or a queue in its future session', () => {
+test('chaining from a waiting task prefills a successor or a queued successor in its future session', () => {
   const waiting = { id: 'j2', seq: 2, workspaceId: 'w1', status: 'waiting', sessionId: '' };
   const after = client.wfJobChainSeed(waiting, 'afterTask', 'w1', 7);
   assert.equal(after.workspaceId, 'w1');
@@ -2737,9 +2737,185 @@ test('chaining from a waiting task prefills a successor or a queue in its future
   const inherit = client.wfJobChainSeed(waiting, 'inherit', 'w1', 8);
   assert.equal(inherit.sessionMode, 'inherit');
   assert.equal(inherit.inheritTarget, 'job:j2');
-  assert.equal(inherit.afterTaskId, '');
+  assert.equal(inherit.relation, 'afterTask');
+  assert.equal(inherit.afterTaskId, 'j2');
   assert.equal(client.wfJobChainSeed(null, 'afterTask', 'w1', 9), null);
   assert.equal(client.wfJobChainSeed({}, 'inherit', 'w1', 9), null);
+});
+
+test('serial queue-in keeps wait target and destination as two independent links', () => {
+  const link = client.wfJobRelationInput({
+    sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j1',
+    inheritJobId: 'j2', inheritSessionId: '', afterSessionId: '',
+  });
+  assert.equal(link.sessionMode, 'inherit');
+  assert.equal(link.relation, 'afterTask');
+  assert.equal(link.afterTaskId, 'j1');
+  assert.equal(link.inheritJobId, 'j2');
+  const sessionLink = client.wfJobRelationInput({
+    sessionMode: 'inherit', relation: 'afterSession', afterSessionId: 's1',
+    inheritSessionId: 's2', inheritJobId: '',
+  });
+  assert.equal(sessionLink.relation, 'afterSession');
+  assert.equal(sessionLink.afterSessionId, 's1');
+  assert.equal(sessionLink.inheritSessionId, 's2');
+  const restored = client.wfJobComposerInitialState({
+    id: 'j10', sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j1',
+    inheritJobId: 'j2', inheritSessionId: '',
+  }, null, 's1');
+  assert.equal(restored.sessionMode, 'inherit');
+  assert.equal(restored.relation, 'afterTask');
+  assert.equal(restored.afterTaskId, 'j1');
+  assert.equal(restored.inheritTarget, 'job:j2');
+  // Legacy inherit records had no wait target; normalization keeps them runnable.
+  const legacy = client.wfNormalizeJob({
+    id: 'j9', prompt: 'old queue', sessionMode: 'inherit', relation: 'inherit',
+    inheritSessionId: 's1', status: 'waiting',
+  });
+  assert.equal(legacy.relation, 'now');
+});
+
+test('serial queue-in waits for its target before joining the destination session', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const queueJob = {
+    id: 'q', seq: 3, workspaceId: 'w1', prompt: 'queue',
+    status: 'waiting', sessionMode: 'inherit', relation: 'afterTask',
+    afterTaskId: 'src', inheritJobId: 'dest', inheritSessionId: '',
+  };
+  const store = new Map([[key, JSON.stringify([
+    { id: 'src', seq: 1, workspaceId: 'w1', prompt: 'source', status: 'launched', sessionId: 's1' },
+    { id: 'dest', seq: 2, workspaceId: 'w1', prompt: 'dest', status: 'launched', sessionId: 's2' },
+    queueJob,
+  ])]]);
+  const c = loadClientTestExports(store);
+  const state = c.wfJobDependencyState(queueJob);
+  assert.equal(state.waiting, true, 'wait target still running blocks the queue-in task');
+  assert.ok(!state.ready && !state.idle && !state.failure);
+  const missing = c.wfJobDependencyState({ ...queueJob, inheritJobId: '', inheritSessionId: '' });
+  assert.ok(missing.failure, 'destination session is required');
+  const legacy = c.wfJobDependencyState({ ...queueJob, relation: 'now' });
+  assert.equal(legacy.ready, true, 'a legacy inherit without a wait target queues immediately');
+});
+
+test('inherited serial labels show both wait target and destination', () => {
+  const jobs = [
+    { id: 'j1', seq: 1, workspaceId: 'w1', prompt: 'src' },
+    { id: 'j2', seq: 2, workspaceId: 'w1', prompt: 'dest' },
+  ];
+  const sessionsSnap = { byId: { s3: { id: 's3', title: 'Three' } } };
+  const job = {
+    id: 'j3', seq: 3, workspaceId: 'w1', prompt: 'q',
+    sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j1',
+    inheritJobId: 'j2', status: 'waiting',
+  };
+  assert.equal(
+    client.wfJobRelationLabel(job, jobs, sessionsSnap, false),
+    '串行 · 等任务 #1 结束后 → 在任务 #2 的会话中排队',
+  );
+  const sessionJob = {
+    ...job, relation: 'afterSession', afterSessionId: 's3', afterSessionTitle: 'Three',
+    inheritSessionId: 's2', inheritJobId: '',
+  };
+  assert.ok(client.wfJobRelationLabel(sessionJob, jobs, sessionsSnap, false).includes('等会话「Three」结束'));
+});
+
+test('composer helpers own link parsing, input assembly and run-mode defaults', () => {
+  assert.equal(client.wfLinkTargetValue('session', 's1'), 'session:s1');
+  assert.equal(client.wfLinkTargetValue('job', 'j1'), 'job:j1');
+  assert.equal(client.wfLinkTargetValue('session', ''), '');
+  assert.deepEqual({ ...client.wfParseLinkTarget('job:j1') }, { kind: 'job', id: 'j1' });
+  assert.deepEqual({ ...client.wfParseLinkTarget('session:s1') }, { kind: 'session', id: 's1' });
+  assert.deepEqual({ ...client.wfParseLinkTarget('elsewhere') }, { kind: '', id: '' });
+  assert.equal(client.wfJobRelationValue('afterJob'), 'now');
+  assert.equal(client.wfJobRelationValue('afterJob', { legacyAfterJob: true }), 'afterJob');
+  assert.equal(client.wfJobComposerDefaults('s1').runMode, 'serial');
+  assert.equal(client.wfJobComposerDefaults('').runMode, 'parallel');
+  assert.equal(client.wfJobStatusLabel('launching', false), '启动中');
+  assert.equal(client.wfJobStatusLabel('waiting', true), 'WAITING');
+  const parallel = client.wfJobComposerInput({
+    workspaceId: 'w1', workspaceTitle: 'Workspace', prompt: 'p', attachments: [],
+    runMode: 'parallel', sessionMode: 'inherit', inheritTarget: 'job:j9',
+    relation: 'afterTask', afterTaskId: 'j2', lang: 'en', sourceSessionId: 's1',
+  });
+  assert.equal(parallel.sessionMode, 'new');
+  assert.equal(parallel.relation, 'now');
+  assert.equal(parallel.inheritJobId, '');
+  assert.equal(parallel.afterTaskId, '');
+  const serial = client.wfJobComposerInput({
+    workspaceId: 'w1', workspaceTitle: 'Workspace', prompt: 'p', attachments: [],
+    runMode: 'serial', sessionMode: 'inherit', inheritTarget: 'job:j2',
+    relation: 'afterSession', afterSessionId: 's1', afterSessionTitle: 'One',
+    afterTaskId: 'j1', lang: 'zh', sourceSessionId: 's0',
+  });
+  assert.equal(serial.sessionMode, 'inherit');
+  assert.equal(serial.relation, 'afterSession');
+  assert.equal(serial.inheritJobId, 'j2');
+  assert.equal(serial.inheritSessionId, '');
+  assert.equal(serial.afterSessionId, 's1');
+  assert.equal(serial.afterSessionTitle, 'One');
+  assert.equal(serial.afterTaskId, '');
+  assert.equal(serial.sourceSessionId, 's0');
+});
+
+test('wait-target picker stops clicks from activating the enclosing radio row', () => {
+  let loaded = null;
+  const states = [
+    [true, () => {}],
+    ['', () => {}],
+    [{ left: 10, top: 10, width: 200, maxHeight: 200 }, () => {}],
+    [0, () => {}],
+  ];
+  const sandbox = {
+    window: {
+      __ModuleLoader__: { load(mod) { loaded = mod; } },
+      localStorage: { getItem: () => null, setItem: () => {} },
+    },
+    console, Math, Date, JSON, Map, Set, Array, Object, String, Number, Boolean, RegExp, Infinity,
+    encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout,
+  };
+  vm.runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), sandbox);
+  const c = loaded.factory((name) => {
+    if (name !== 'react') throw new Error('unexpected require: ' + name);
+    return {
+      createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+      Fragment: Symbol('Fragment'),
+      useState: () => states.shift() || [null, () => {}],
+      useRef: (v) => ({ current: v }),
+      useEffect: () => {},
+      Component: class {},
+    };
+  }).__test;
+  let picked = '';
+  const tree = c.WfWaitTargetPicker({
+    value: 'session:s1',
+    options: [
+      { value: 'session:s1', label: 'Session one', id: 's1' },
+      { value: 'job:j1', label: 'Task #1', id: 'j1' },
+    ],
+    onChange: (value) => { picked = value; },
+    disabled: false,
+    placeholder: 'Pick',
+    searchPlaceholder: 'Search',
+    noResultsText: 'None',
+    unavailableText: 'Unavailable',
+  });
+  const all = (node) => (Array.isArray(node) ? node.flatMap(all)
+    : node && typeof node === 'object' ? [node, ...all(node.children)] : []);
+  const textOf = (node) => (Array.isArray(node) ? node.map(textOf).join('')
+    : node && typeof node === 'object' ? textOf(node.children) : String(node ?? ''));
+  const nodes = all(tree);
+  const trigger = nodes.find((el) => el.type === 'button' && el.props['aria-haspopup'] === 'listbox');
+  const menu = nodes.find((el) => el.props && el.props.style && el.props.style.zIndex === 9000);
+  const backdrop = nodes.find((el) => el.props && el.props.style && el.props.style.zIndex === 8990);
+  const option = nodes.find((el) => el.type === 'button' && el.props.role === 'option' && textOf(el).includes('Task #1'));
+  assert.ok(trigger && menu && backdrop && option, 'picker renders its trigger, menu, backdrop and options');
+  for (const [label, el] of [['trigger', trigger], ['menu', menu], ['backdrop', backdrop]]) {
+    let stopped = 0;
+    el.props.onClick({ stopPropagation: () => { stopped += 1; } });
+    assert.equal(stopped, 1, label + ' click must not reach the radio row label');
+  }
+  option.props.onClick();
+  assert.equal(picked, 'job:j1');
 });
 
 test('attachment-only jobs normalise and retain attachment metadata', () => {

@@ -153,7 +153,7 @@
           style: { paddingTop: queued.length ? '10px' : 0 },
         }, queued.length
           ? queued.map((job) => {
-            const status = job.status === 'launching' ? (en ? 'STARTING' : '启动中') : (en ? 'WAITING' : '等待中');
+            const status = wfJobStatusLabel(job.status, en);
             return h('button', {
               key: job.id, type: 'button', style: WF_UI.row,
               title: wfJobPromptText(job, en),

@@ -8,9 +8,7 @@
         .map(wfNormalizeAttachmentMeta).filter(Boolean);
       if (!prompt && !attachments.length) return null;
       const sessionMode = raw.sessionMode === 'inherit' ? 'inherit' : 'new';
-      let relation = raw.relation;
-      if (sessionMode === 'inherit') relation = 'inherit';
-      else if (relation !== 'afterJob' && relation !== 'afterTask' && relation !== 'afterSession') relation = 'now';
+      const relation = wfJobRelationValue(raw.relation, { legacyAfterJob: true });
       const status = ['waiting', 'launching', 'launched', 'done', 'failed', 'cancelled'].includes(raw.status) ? raw.status : 'failed';
       return {
         ...raw,
@@ -241,15 +239,30 @@
     function wfJobDependencyState(job) {
       if (!job) return { waiting: true };
       if (job.sessionMode === 'inherit') {
-        if (!job.inheritJobId) {
-          if (!job.inheritSessionId) return { failure: '没有选择要排队的会话' };
-          return { ready: true };
+        // A serial queue-in task has two independent links: a wait target and a destination session.
+        let waitState = { ready: true };
+        if (job.relation === 'afterTask' || job.relation === 'afterJob') {
+          waitState = wfJobWaitForSourceSession(job, job.relation === 'afterTask' ? job.afterTaskId : job.afterJobId);
+        } else if (job.relation === 'afterSession') {
+          const running = wfJobRunningState(job.afterSessionId);
+          if (running === null) waitState = { waiting: true };
+          else if (running) { wfJobIdleSince.delete(job.id); waitState = { waiting: true }; }
+          else waitState = { idle: true };
         }
-        const src = wfFindJob(job.inheritJobId);
-        if (!src) return { failure: '要接续的任务已不存在' };
-        if (wfJobSessionUsableForInherit(src)) return { ready: true };
-        if (src.status === 'failed' || src.status === 'cancelled') return { failure: '前置任务没有启动' };
-        return { waiting: true };
+        if (waitState.failure) return waitState;
+        // The destination only has to exist: a running session is fine, the prompt queues there.
+        if (job.inheritJobId) {
+          const src = wfFindJob(job.inheritJobId);
+          if (!src) return { failure: '要接续的任务已不存在' };
+          if (!wfJobSessionUsableForInherit(src)) {
+            if (src.status === 'failed' || src.status === 'cancelled') return { failure: '要接续的任务没有启动' };
+            return { waiting: true };
+          }
+        } else if (!job.inheritSessionId) {
+          return { failure: '没有选择要排队的会话' };
+        }
+        if (waitState.waiting) return { waiting: true };
+        return waitState.idle ? { idle: true } : { ready: true };
       }
       if (job.relation === 'now') return { ready: true };
       // Legacy pre-release relation; retained so old waiting records can still finish.
@@ -533,6 +546,20 @@
         if (invalid) {
           await wfDeleteAttachmentBlobs(persistedIds).catch(() => {});
           throw new Error(input.lang === 'en' ? 'Pick an available task to wait for.' : '请选择仍然可等待的任务。');
+        }
+      }
+      if (relation === 'afterSession' && !job.afterSessionId) {
+        await wfDeleteAttachmentBlobs(persistedIds).catch(() => {});
+        throw new Error(input.lang === 'en' ? 'Pick a session to wait for.' : '请选择要等待的会话。');
+      }
+      if (sessionMode === 'inherit') {
+        if (!job.inheritSessionId && !job.inheritJobId) {
+          await wfDeleteAttachmentBlobs(persistedIds).catch(() => {});
+          throw new Error(input.lang === 'en' ? 'Pick the session to queue in.' : '请选择要在哪个会话中排队。');
+        }
+        if (job.inheritJobId && wfJobLinkError('inherit', job.inheritJobId, '', workspaceId, input.lang)) {
+          await wfDeleteAttachmentBlobs(persistedIds).catch(() => {});
+          throw new Error(input.lang === 'en' ? 'Pick an available session to queue in.' : '请选择仍然可排队的会话或任务。');
         }
       }
       job.seq = seq;

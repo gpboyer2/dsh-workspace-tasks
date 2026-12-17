@@ -326,15 +326,16 @@
       const en = lang === 'en';
       const sessionLabel = wfJobSessionLabel(job, jobs, sessionsSnap, en);
       const relationLabel = wfJobRelationLabel(job, jobs, sessionsSnap, en);
-      const statusMap = {
-        waiting: [en ? 'WAITING' : '等待中', C.accent],
-        launching: [en ? 'STARTING' : '启动中', C.accent],
-        launched: [en ? 'STARTED' : '已启动', C.text],
-        done: [en ? 'DONE' : '已完成', '#2da44e'],
-        failed: [en ? 'FAILED' : '失败', '#e5534b'],
-        cancelled: [en ? 'CANCELLED' : '已取消', C.dim],
+      const statusColors = {
+        waiting: C.accent,
+        launching: C.accent,
+        launched: C.text,
+        done: '#2da44e',
+        failed: '#e5534b',
+        cancelled: C.dim,
       };
-      const current = statusMap[job.status] || [job.status, C.dim];
+      const statusLabel = wfJobStatusLabel(job.status, en);
+      const statusColor = statusColors[job.status] || C.dim;
       const isWaiting = job.status === 'waiting';
       const attachmentList = Array.isArray(job.attachments) ? job.attachments : [];
       const promptText = wfJobPromptText(job, en);
@@ -361,7 +362,7 @@
       },
         h('div', { style: WF_UI.jobHead },
           h('span', { style: WF_UI.jobSeq }, wfJobSeq(job)),
-          h('span', { style: { ...WF_UI.jobStatus, color: current[1] } }, current[0]),
+          h('span', { style: { ...WF_UI.jobStatus, color: statusColor } }, statusLabel),
           h('span', { style: WF_UI.jobPrompt, title: promptText }, promptText),
         ),
         attachmentList.length
