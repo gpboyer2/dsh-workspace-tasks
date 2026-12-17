@@ -1,7 +1,7 @@
 {
   "name": "dsh-workspace-tasks",
   "version": "1.8.0",
-  "description": "Workspace-first session task orchestration for DeepSeek Harness — run tasks in new or existing sessions, in parallel or queued after another session, with attachments, plus the advanced multi-agent workflow canvas.",
+  "description": "Workspace-first session task orchestration for DeepSeek Harness — run tasks in new or existing sessions, in parallel or queued after another session or task, with attachments, plus the advanced multi-agent workflow canvas.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -81,6 +81,7 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-slots"
       ]
     }

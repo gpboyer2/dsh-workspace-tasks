@@ -37,6 +37,68 @@
       return wfGetService('workspaces');
     }
 
+    /** Live snapshot of an optional list service, or null when it is unavailable. */
+    function wfListSnapshot(service) {
+      try {
+        return service && service.list && typeof service.list.getSnapshot === 'function'
+          ? service.list.getSnapshot() || null
+          : null;
+      } catch (_e) { return null; }
+    }
+
+    function wfSessionsSnapshot() {
+      return wfListSnapshot(wfGetSessionsSvc());
+    }
+
+    function wfWorkspacesSnapshot() {
+      return wfListSnapshot(wfGetWorkspacesSvc());
+    }
+
+    /** Catalog facts for one session: service readiness, presence, and running flag. */
+    function wfSessionCatalogState(sessionId) {
+      const snap = wfSessionsSnapshot();
+      const row = snap && snap.byId ? snap.byId[sessionId] : null;
+      return { ready: Boolean(snap && snap.phase === 'ready'), known: Boolean(row), running: Boolean(row && row.running) };
+    }
+
+    function wfNewRequestId() {
+      try {
+        if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      } catch (_e) { /* fall through */ }
+      return 'wfc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    /** Merge the current Host workspace view into the Client snapshot. */
+    async function wfRefreshWorkspaceView(workspaceId, service) {
+      if (!workspaceId) return;
+      const svc = service || wfGetWorkspacesSvc();
+      if (!svc || typeof svc.create !== 'function') return;
+      let path = '';
+      try {
+        const snap = wfListSnapshot(svc);
+        const ws = snap && Array.isArray(snap.items) ? snap.items.find((w) => w && w.workspaceId === workspaceId) : null;
+        path = ws && ws.path ? String(ws.path) : '';
+      } catch (_e) { path = ''; }
+      if (!path) return;
+      try { await svc.create({ path }); } catch (_e) { /* best effort */ }
+    }
+
+    /** Move a task-created session to the front of the sidebar's saved manual order. */
+    async function wfRevealTaskSession(sessionId, service) {
+      if (!sessionId) return false;
+      const ui = service || wfGetUiWorkspace();
+      if (!ui || typeof ui.pinSession !== 'function' || typeof ui.unpinSession !== 'function') return false;
+      try {
+        await ui.pinSession(sessionId);
+      } catch (_e) { return false; }
+      try {
+        await ui.unpinSession(sessionId);
+        return true;
+      } catch (_e) {
+        try { await ui.unpinSession(sessionId); return true; } catch (_e2) { return false; }
+      }
+    }
+
     function wfGetFileUploadSvc() {
       const svc = wfGetService('fileUpload');
       return svc && typeof svc.upload === 'function' ? svc : null;
@@ -92,6 +154,14 @@
       return found || null;
     }
 
+    function wfWorkspaceIdForSession(sessionId) {
+      if (!sessionId) return '';
+      const sessionsSnap = wfSessionsSnapshot();
+      const summary = sessionsSnap && sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
+      const ws = wfFindWorkspaceForSession(wfWorkspacesSnapshot(), sessionId, summary);
+      return ws && ws.workspaceId ? String(ws.workspaceId) : '';
+    }
+
     function wfBaseName(path) {
       const bits = String(path || '').replace(/[\\/]+$/, '').split(/[\\/]/);
       return bits[bits.length - 1] || '';
@@ -128,12 +198,18 @@
     function wfJobIsReferenced(id, list) {
       const arr = Array.isArray(list) ? list : wfJobs;
       return arr.some((j) => j && j.id !== id
-        && (j.inheritJobId === id || j.afterJobId === id)
+        && (j.inheritJobId === id || j.afterJobId === id || j.afterTaskId === id)
         && (j.status === 'waiting' || j.status === 'launching'));
     }
 
     function wfJobSeq(job) {
       return job && job.seq ? ('#' + job.seq) : '#?';
+    }
+
+    /** Stable ascending task order by sequence. */
+    function wfSortJobsBySeq(list) {
+      return (Array.isArray(list) ? list : []).slice()
+        .sort((a, b) => (Number(a && a.seq) || 0) - (Number(b && b.seq) || 0));
     }
 
     function wfJobPromptShort(text, max) {
@@ -142,12 +218,116 @@
       return s.length > n ? s.slice(0, n) + '…' : s;
     }
 
+    /** Task prompt preview, falling back to an attachment-only label. */
+    function wfJobPromptText(job, en) {
+      const prompt = job && job.prompt ? String(job.prompt) : '';
+      if (prompt) return prompt;
+      const attachments = job && Array.isArray(job.attachments) ? job.attachments : [];
+      return attachments.length ? (en ? 'Attachments only' : '仅附件') : '';
+    }
+
+    function wfFilterChoices(options, query) {
+      const list = Array.isArray(options) ? options : [];
+      const needle = String(query || '').trim().toLowerCase();
+      if (!needle) return list;
+      return list.filter((opt) => {
+        if (!opt) return false;
+        const haystack = [opt.label, opt.id, opt.search].filter(Boolean).join(' ').toLowerCase();
+        return haystack.indexOf(needle) >= 0;
+      });
+    }
+
     function wfJobComposerDefaults(anchorSessionId) {
       return {
         sessionMode: 'new',
         inheritTarget: anchorSessionId ? 'session:' + anchorSessionId : '',
         relation: anchorSessionId ? 'afterSession' : 'now',
         afterSessionId: anchorSessionId || '',
+        afterTaskId: '',
+      };
+    }
+
+    /** Initial composer fields for editing a waiting task or applying a chain seed. */
+    function wfJobComposerInitialState(editJob, seed, anchorSessionId) {
+      const defaults = wfJobComposerDefaults(anchorSessionId);
+      if (editJob && editJob.id) {
+        const mode = editJob.sessionMode === 'inherit' ? 'inherit' : 'new';
+        let relation = mode === 'inherit' ? 'now' : editJob.relation;
+        let afterTaskId = editJob.afterTaskId || '';
+        if (relation === 'afterJob') {
+          relation = 'afterTask';
+          afterTaskId = editJob.afterJobId || '';
+        } else if (relation !== 'afterSession' && relation !== 'afterTask') {
+          relation = 'now';
+        }
+        return {
+          sessionMode: mode,
+          inheritTarget: mode === 'inherit'
+            ? (editJob.inheritSessionId ? 'session:' + editJob.inheritSessionId : (editJob.inheritJobId ? 'job:' + editJob.inheritJobId : ''))
+            : defaults.inheritTarget,
+          relation,
+          afterSessionId: editJob.afterSessionId || '',
+          afterTaskId,
+        };
+      }
+      if (seed) {
+        return {
+          sessionMode: seed.sessionMode === 'inherit' ? 'inherit' : 'new',
+          inheritTarget: seed.inheritTarget || defaults.inheritTarget,
+          relation: seed.relation === 'afterTask' || seed.relation === 'afterSession' ? seed.relation : 'now',
+          afterSessionId: seed.afterSessionId || '',
+          afterTaskId: seed.afterTaskId || '',
+        };
+      }
+      return defaults;
+    }
+
+    /** Normalize composer session-mode and serial-link fields for a stored task. */
+    function wfJobRelationInput(input, options) {
+      const data = input && typeof input === 'object' ? input : {};
+      const opts = options || {};
+      const sessionMode = data.sessionMode === 'inherit' ? 'inherit' : 'new';
+      let relation = 'now';
+      if (sessionMode === 'inherit') relation = 'inherit';
+      else if (opts.legacyAfterJob && data.relation === 'afterJob') relation = 'afterJob';
+      else if (data.relation === 'afterTask') relation = 'afterTask';
+      else if (data.relation === 'afterSession') relation = 'afterSession';
+      const isNew = sessionMode === 'new';
+      return {
+        sessionMode,
+        relation,
+        inheritSessionId: sessionMode === 'inherit' ? String(data.inheritSessionId || '') : '',
+        inheritJobId: sessionMode === 'inherit' ? String(data.inheritJobId || '') : '',
+        afterJobId: isNew && relation === 'afterJob' ? String(data.afterJobId || '') : '',
+        afterTaskId: isNew && relation === 'afterTask' ? String(data.afterTaskId || '') : '',
+        afterSessionId: isNew && relation === 'afterSession' ? String(data.afterSessionId || '') : '',
+        afterSessionTitle: isNew && relation === 'afterSession' ? String(data.afterSessionTitle || '') : '',
+      };
+    }
+
+    /** Prefill a new-task draft that continues after, or queues into, the named task. */
+    function wfJobChainSeed(job, kind, workspaceId, nonce) {
+      if (!job || !job.id) return null;
+      const wid = workspaceId || job.workspaceId || '';
+      if (kind === 'inherit') {
+        return {
+          workspaceId: wid,
+          nonce: nonce || Date.now(),
+          sessionMode: 'inherit',
+          inheritTarget: 'job:' + job.id,
+          relation: 'now',
+          afterSessionId: '',
+          afterTaskId: '',
+        };
+      }
+      return {
+        workspaceId: wid,
+        nonce: nonce || Date.now(),
+        sessionMode: 'new',
+        inheritTarget: '',
+        relation: 'afterTask',
+        afterSessionId: '',
+        afterTaskId: job.id,
       };
     }
 
@@ -176,6 +356,10 @@
       if (job.relation === 'afterJob') {
         const src = wfFindJob(job.afterJobId, jobs);
         return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? ' to finish' : ' 结束');
+      }
+      if (job.relation === 'afterTask') {
+        const src = wfFindJob(job.afterTaskId, jobs);
+        return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? ' to finish' : ' 结束后');
       }
       if (job.relation === 'afterSession') {
         return (en ? 'Serial · wait for session “' : '串行 · 等会话「') + wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) + (en ? '”' : '」') + (en ? ' to finish' : '结束');

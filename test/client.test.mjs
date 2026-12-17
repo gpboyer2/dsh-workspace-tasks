@@ -2449,6 +2449,7 @@ test('session job labels express new vs inherited session and parallel vs serial
     { id: 'j3', seq: 3, workspaceId: 'w1', prompt: 'third task', sessionMode: 'new', relation: 'afterJob', afterJobId: 'j1' },
     { id: 'j4', seq: 4, workspaceId: 'w1', prompt: 'fourth task', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's1', afterSessionTitle: 'One' },
     { id: 'j5', seq: 5, workspaceId: 'w1', prompt: 'fifth task', sessionMode: 'inherit', inheritSessionId: 's2', relation: 'inherit' },
+    { id: 'j6', seq: 6, workspaceId: 'w1', prompt: 'sixth task', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j1' },
   ];
   const sessionsSnap = { byId: { s1: { id: 's1', title: 'One' }, s2: { id: 's2', title: 'Two' } } };
   assert.equal(client.wfJobRelationLabel(jobs[0], jobs, sessionsSnap, false), '并行 · 立即开始');
@@ -2460,6 +2461,8 @@ test('session job labels express new vs inherited session and parallel vs serial
   assert.equal(client.wfJobSessionLabel(jobs[4], jobs, sessionsSnap, false), '原会话「Two」');
   assert.equal(client.wfJobRelationLabel(jobs[4], jobs, sessionsSnap, false), '串行 · 在该会话中排队');
   assert.equal(client.wfJobRelationLabel(jobs[1], jobs, sessionsSnap, true), 'Serial · after task #1');
+  assert.equal(client.wfJobRelationLabel(jobs[5], jobs, sessionsSnap, false), '串行 · 等任务 #1 结束后');
+  assert.equal(client.wfJobRelationLabel(jobs[5], jobs, sessionsSnap, true), 'Serial · wait for task #1 to finish');
   assert.equal(client.wfJobSessionLabel({ sessionMode: 'inherit', inheritJobId: 'j1' }, jobs, sessionsSnap, true), "Queue in task #1's session");
   assert.equal(client.wfJobPromptShort('  a very long prompt that should be shortened  ', 10), 'a very lon…');
 });
@@ -2470,9 +2473,149 @@ test('active task references protect a job from removal', () => {
     { id: 'b', status: 'waiting', afterJobId: 'a' },
     { id: 'c', status: 'waiting', inheritJobId: 'a' },
     { id: 'd', status: 'failed', afterJobId: 'a' },
+    { id: 'e', status: 'waiting', afterTaskId: 'a' },
   ];
   assert.equal(client.wfJobIsReferenced('a', jobs), true);
   assert.equal(client.wfJobIsReferenced('b', jobs), false);
+});
+
+test('task dependency chains include afterTask and can be checked for cycles', () => {
+  const jobs = [
+    { id: 'a', seq: 1, status: 'launched' },
+    { id: 'b', seq: 2, status: 'waiting', afterTaskId: 'a' },
+    { id: 'c', seq: 3, status: 'waiting', afterTaskId: 'b' },
+  ];
+  assert.equal(client.wfJobDependsOn('c', 'a', jobs), true);
+  assert.equal(client.wfJobDependsOn('c', 'b', jobs), true);
+  assert.equal(client.wfJobDependsOn('a', 'c', jobs), false);
+});
+
+test('session task outcomes follow the durable turn/end reason', () => {
+  assert.deepEqual({ ...client.wfJobTurnOutcome({ kind: 'completed' }, 'zh') }, { status: 'done', error: '' });
+  assert.deepEqual({ ...client.wfJobTurnOutcome({ kind: 'aborted' }, 'zh') }, { status: 'cancelled', error: '' });
+  const failed = client.wfJobTurnOutcome({ kind: 'error', error: { message: 'quota exhausted' } }, 'en');
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.error, 'quota exhausted');
+  for (const kind of ['blocked', 'max-tokens', 'interrupted', 'forked', 'unknown']) {
+    const outcome = client.wfJobTurnOutcome({ kind }, 'zh');
+    assert.equal(outcome.status, 'failed', kind + ' must not look completed');
+    assert.ok(outcome.error, kind + ' carries a visible reason');
+  }
+});
+
+test('task prompt correlation uses the request id and its claiming turn', () => {
+  const events = [
+    { type: 'turn/start', seq: 1, data: { turn: 4 } },
+    { type: 'user/message', seq: 2, data: { source: { kind: 'user', rpcId: 'other' } } },
+    { type: 'turn/end', seq: 3, data: { turn: 4, reason: { kind: 'completed' } } },
+    { type: 'turn/start', seq: 4, data: { turn: 5 } },
+    { type: 'user/message', seq: 5, data: { source: { kind: 'user', rpcId: 'mine' } } },
+  ];
+  assert.deepEqual({ ...client.wfJobPromptTurn(events, 'mine') }, { seq: 5, turn: 5 });
+  assert.equal(client.wfJobPromptTurn(events, 'missing'), null);
+});
+
+test('completed task records survive normalization with their correlation fields', () => {
+  const job = client.wfNormalizeJob({
+    id: 'j-done', prompt: 'finished', status: 'done', requestId: 'req-1',
+    promptSeq: 7, turnNumber: 3, endedAt: 12345,
+  });
+  assert.equal(job.status, 'done');
+  assert.equal(job.requestId, 'req-1');
+  assert.equal(job.promptSeq, 7);
+  assert.equal(job.turnNumber, 3);
+  assert.equal(job.endedAt, 12345);
+});
+
+test('each mounted task composer gets its own radio group', () => {
+  const first = client.wfRadioGroupPrefix();
+  const second = client.wfRadioGroupPrefix();
+  assert.notEqual(first, second);
+  assert.match(first, /^wf-radio-/);
+});
+
+test('editing a waiting task keeps its identity, persists new fields, and rejects circular waits', async () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j1', seq: 1, workspaceId: 'w1', prompt: 'old text', sessionMode: 'new', relation: 'now', status: 'waiting', createdAt: 1 },
+    { id: 'j2', seq: 2, workspaceId: 'w1', prompt: 'second', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j1', status: 'waiting', createdAt: 2 },
+  ])]]);
+  const c = loadClientTestExports(store);
+  await assert.rejects(
+    () => c.wfUpdateWaitingJob('j1', { prompt: 'loop', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j2', lang: 'zh' }),
+    /循环等待/,
+  );
+  await assert.rejects(
+    () => c.wfUpdateWaitingJob('j1', { prompt: 'missing target', sessionMode: 'new', relation: 'afterTask', lang: 'zh' }),
+    /要等待的任务/,
+  );
+  const updated = await c.wfUpdateWaitingJob('j1', {
+    prompt: 'new text', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's1', afterSessionTitle: 'One', lang: 'zh',
+  });
+  assert.equal(updated.prompt, 'new text');
+  assert.equal(updated.relation, 'afterSession');
+  assert.equal(updated.afterSessionId, 's1');
+  assert.equal(updated.afterTaskId, '');
+  const stored = JSON.parse(store.get(key)).find((j) => j.id === 'j1');
+  assert.equal(stored.prompt, 'new text');
+  assert.equal(stored.relation, 'afterSession');
+  assert.equal(stored.status, 'waiting');
+  assert.equal(stored.seq, 1);
+});
+
+test('workspace refresh resolves the existing workspace by path and skips unknown ids', async () => {
+  const calls = [];
+  const svc = {
+    list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/tmp/w1' }] }) },
+    create: async (input) => { calls.push(input); },
+  };
+  await client.wfRefreshWorkspaceView('w1', svc);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/tmp/w1');
+  await client.wfRefreshWorkspaceView('w2', svc);
+  assert.equal(calls.length, 1);
+  await client.wfRefreshWorkspaceView('', svc);
+  assert.equal(calls.length, 1);
+});
+
+test('a new task session goes to the top of the sidebar manual order without staying pinned', async () => {
+  const calls = [];
+  const ui = {
+    pinSession: async (sessionId) => { calls.push(['pin', sessionId]); },
+    unpinSession: async (sessionId) => { calls.push(['unpin', sessionId]); },
+  };
+  assert.equal(await client.wfRevealTaskSession('session-1', ui), true);
+  assert.deepEqual(calls.map((call) => call.join(':')), ['pin:session-1', 'unpin:session-1']);
+  const denied = {
+    pinSession: async () => { throw new Error('denied'); },
+    unpinSession: async () => { throw new Error('must not run'); },
+  };
+  assert.equal(await client.wfRevealTaskSession('session-2', denied), false);
+  let unpinAttempts = 0;
+  const retryUnpin = {
+    pinSession: async () => {},
+    unpinSession: async () => {
+      unpinAttempts += 1;
+      if (unpinAttempts === 1) throw new Error('transient');
+    },
+  };
+  assert.equal(await client.wfRevealTaskSession('session-3', retryUnpin), true);
+  assert.equal(unpinAttempts, 2);
+  assert.equal(await client.wfRevealTaskSession('session-4', {}), false);
+  assert.equal(await client.wfRevealTaskSession('', ui), false);
+});
+
+test('wait target search matches labels and IDs and keeps the full list for an empty query', () => {
+  const options = [
+    { value: 'session:s1', label: '本会话 · 重构公共函数至 utils 模块', id: 'session-5e57cfcd-5c0d-4411-9e3d-4bb453fbb940' },
+    { value: 'job:j1', label: '任务 #1（等待中）', id: 'jmxr6hwnt74u3', search: 'jmxr6hwnt74u3 session-08419baf-535c-4f1c-a4eb-80273f2951c3' },
+  ];
+  assert.equal(client.wfFilterChoices(options, '').length, 2);
+  assert.equal(client.wfFilterChoices(options, '   ').length, 2);
+  assert.equal(client.wfFilterChoices(options, 'utils')[0].value, 'session:s1');
+  assert.equal(client.wfFilterChoices(options, '08419baf')[0].value, 'job:j1');
+  assert.equal(client.wfFilterChoices(options, 'jmxr6')[0].value, 'job:j1');
+  assert.equal(client.wfFilterChoices(options, 'no-such-target').length, 0);
 });
 
 test('workflow tab intent defaults to the workspace home and maps a marked session to its view', () => {
@@ -2486,6 +2629,63 @@ test('workflow tab intent defaults to the workspace home and maps a marked sessi
   assert.equal(client.wfConsumePanelIntent('s1'), null);
 });
 
+test('header icon closes the panel only when this session shows the Workflow tab expanded', () => {
+  const calls = [];
+  const state = {
+    expanded: true,
+    mounted: 's1',
+    active: { id: 'wf-tab', kind: 'workflow', contentId: 'x', title: 'Workflow' },
+  };
+  const sr = {
+    isExpanded: () => state.expanded,
+    active: () => state.active,
+    mounted: { getSnapshot: () => state.mounted },
+    hide: (id) => { calls.push(['hide', id]); state.expanded = false; },
+  };
+  assert.equal(client.wfWorkflowPanelIsOpen(sr, 's1'), true);
+  assert.equal(client.wfCloseWorkflowPanel(sr, 's1'), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'hide');
+  assert.equal(calls[0][1], 'wf-tab');
+
+  state.expanded = true;
+  state.active = { id: 'files-tab', kind: 'files' };
+  assert.equal(client.wfWorkflowPanelIsOpen(sr, 's1'), false);
+  assert.equal(client.wfCloseWorkflowPanel(sr, 's1'), false);
+  state.active = { id: 'wf-tab', kind: 'workflow' };
+  state.mounted = 's2';
+  assert.equal(client.wfWorkflowPanelIsOpen(sr, 's1'), false);
+  state.mounted = 's1';
+  state.expanded = false;
+  assert.equal(client.wfWorkflowPanelIsOpen(sr, 's1'), false);
+
+  state.expanded = true;
+  const sr2 = {
+    isExpanded: () => true,
+    active: () => ({ id: 'wf-tab', kind: 'workflow' }),
+    mounted: { getSnapshot: () => 's1' },
+    toggleExpanded: () => calls.push(['toggle']),
+  };
+  assert.equal(client.wfCloseWorkflowPanel(sr2, 's1'), true);
+  assert.equal(calls[calls.length - 1][0], 'toggle');
+  assert.equal(client.wfCloseWorkflowPanel(null, 's1'), false);
+});
+
+test('panel intent requests reach a mounted view and stay consumable for a cold mount', () => {
+  const seen = [];
+  const off = client.wfSubscribePanelIntent((rec) => seen.push(rec));
+  client.wfRequestPanelIntent('s1', 'board', 'w1');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].sessionId, 's1');
+  assert.equal(seen[0].view, 'board');
+  assert.equal(seen[0].workspaceId, 'w1');
+  assert.equal(client.wfConsumePanelIntent('s1').view, 'board');
+  off();
+  client.wfRequestPanelIntent('s1', 'board', 'w1');
+  assert.equal(seen.length, 1);
+  client.wfConsumePanelIntent('s1');
+});
+
 test('task composer defaults to a new session and serial after the current session', () => {
   const inside = client.wfJobComposerDefaults('s1');
   assert.equal(inside.sessionMode, 'new');
@@ -2497,6 +2697,23 @@ test('task composer defaults to a new session and serial after the current sessi
   assert.equal(outside.relation, 'now');
   assert.equal(outside.afterSessionId, '');
   assert.equal(outside.inheritTarget, '');
+});
+
+test('chaining from a waiting task prefills a successor or a queue in its future session', () => {
+  const waiting = { id: 'j2', seq: 2, workspaceId: 'w1', status: 'waiting', sessionId: '' };
+  const after = client.wfJobChainSeed(waiting, 'afterTask', 'w1', 7);
+  assert.equal(after.workspaceId, 'w1');
+  assert.equal(after.nonce, 7);
+  assert.equal(after.sessionMode, 'new');
+  assert.equal(after.relation, 'afterTask');
+  assert.equal(after.afterTaskId, 'j2');
+  assert.equal(after.inheritTarget, '');
+  const inherit = client.wfJobChainSeed(waiting, 'inherit', 'w1', 8);
+  assert.equal(inherit.sessionMode, 'inherit');
+  assert.equal(inherit.inheritTarget, 'job:j2');
+  assert.equal(inherit.afterTaskId, '');
+  assert.equal(client.wfJobChainSeed(null, 'afterTask', 'w1', 9), null);
+  assert.equal(client.wfJobChainSeed({}, 'inherit', 'w1', 9), null);
 });
 
 test('attachment-only jobs normalise and retain attachment metadata', () => {
@@ -2516,6 +2733,11 @@ test('attachment-only jobs normalise and retain attachment metadata', () => {
     attachments: [{ id: 'a2', kind: 'image', name: 'blob.bin', mediaType: 'application/octet-stream', size: 2 }],
   });
   assert.equal(downgraded.attachments[0].kind, 'file');
+  const afterTask = client.wfNormalizeJob({
+    id: 'j5', prompt: 'wait for the previous task', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j1', status: 'waiting',
+  });
+  assert.equal(afterTask.relation, 'afterTask');
+  assert.equal(afterTask.afterTaskId, 'j1');
 });
 
 test('attachment summaries and image kind detection use DSH image media types', () => {

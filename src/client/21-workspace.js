@@ -155,7 +155,84 @@
       );
     }
 
-    function WfWorkspaceSessions({ workspaceId, lang, onBack, onOpenSessionBoard, onOpenSessionCanvas, onOpenBoard }) {
+    /** Chain actions shared by waiting task rows and cards. */
+    function WfJobChainActions({ job, lang, onChain, stopPropagation }) {
+      const en = lang === 'en';
+      const chain = (kind) => (ev) => {
+        if (stopPropagation && ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof onChain === 'function') onChain(job, kind);
+      };
+      return h(React.Fragment, null,
+        h('button', {
+          type: 'button', style: WF_UI.smallBtn,
+          title: en ? 'Create a new session task that starts after this task finishes' : '新建一条等这个任务结束后再开始的新会话任务',
+          onClick: chain('afterTask'),
+        }, en ? 'New task after it' : '接在后面新建'),
+        h('button', {
+          type: 'button', style: WF_UI.smallBtn,
+          title: en ? 'Queue a task in the session this task will create' : '等这个任务启动后，在它创建的会话里接着排队执行',
+          onClick: chain('inherit'),
+        }, en ? 'Queue in its session' : '在它的会话中排队'),
+      );
+    }
+
+    function WfWaitingJobRow({ job, jobs, sessionsSnap, lang, onOpen, onChain }) {
+      const en = lang === 'en';
+      const promptText = wfJobPromptText(job, en);
+      const relationLabel = wfJobRelationLabel(job, jobs, sessionsSnap, en);
+      return h('div', { style: { ...WF_UI.row, flexDirection: 'column', alignItems: 'stretch', gap: '5px', cursor: 'default' } },
+        h('button', {
+          type: 'button',
+          style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: 0, border: 0, background: 'transparent', color: C.text, textAlign: 'left', font: 'inherit', cursor: 'pointer' },
+          title: (en ? 'Click to edit this waiting task · ' : '点击编辑这个等待任务 · ') + relationLabel,
+          onClick: onOpen,
+        },
+          h('span', { style: { flex: '0 0 auto', color: C.accent } }, '◷'),
+          h('span', { style: WF_UI.rowTitle }, (en ? 'Task ' : '任务 ') + wfJobSeq(job) + ' · ' + wfJobPromptShort(promptText, 32)),
+          h('span', { style: WF_UI.badgeOn }, en ? 'waiting' : '等待中'),
+        ),
+        h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } },
+          h(WfJobChainActions, { job, lang, onChain }),
+        ),
+      );
+    }
+
+    function WfHeaderEntry({ sessionId }) {
+      const lang = useWfPanelLang();
+      const en = lang === 'en';
+      const [hover, setHover] = useState(false);
+      const [focus, setFocus] = useState(false);
+      if (!sessionId) return null;
+      const active = hover || focus;
+      const label = en ? 'Open or close session tasks' : '打开或关闭会话任务';
+      return h('button', {
+        type: 'button',
+        title: label,
+        'aria-label': label,
+        onClick: () => wfOpenWorkflowForSession(sessionId),
+        onMouseEnter: () => setHover(true),
+        onMouseLeave: () => setHover(false),
+        onFocus: () => setFocus(true),
+        onBlur: () => setFocus(false),
+        style: {
+          display: 'inline-flex', flex: 'none', alignItems: 'center', justifyContent: 'center',
+          width: '28px', height: '28px', padding: 0, border: 0, borderRadius: '28px',
+          background: active ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+          color: active ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-label-tertiary)',
+          cursor: 'pointer',
+        },
+      }, h('svg', {
+        width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true,
+        style: { display: 'block', flex: 'none' },
+      },
+        h('circle', { cx: 4, cy: 4, r: 1.8, fill: 'currentColor' }),
+        h('circle', { cx: 12, cy: 4, r: 1.8, fill: 'currentColor' }),
+        h('circle', { cx: 8, cy: 12, r: 1.8, fill: 'currentColor' }),
+        h('path', { d: 'M5.9 4h4.2M5 5.7l2.1 4.5M11 5.7 8.9 10.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+      ));
+    }
+
+    function WfWorkspaceSessions({ workspaceId, lang, onBack, onOpenSessionBoard, onOpenSessionCanvas, onOpenBoard, onOpenWaitingJob, onChainJob }) {
       const en = lang === 'en';
       const wsSnap = useWfWorkspaces();
       const sessionsSnap = useWfSessionsList();
@@ -178,6 +255,9 @@
         : (filter === 'archived' ? allSessions.filter((s) => s.archived) : allSessions);
       const wsJobs = jobs.filter((j) => j && j.workspaceId === workspaceId);
       const activeJobs = wsJobs.filter((j) => j.status === 'waiting' || j.status === 'launching').length;
+      const waitingJobs = filter === 'archived'
+        ? []
+        : wfSortJobsBySeq(wsJobs.filter((j) => j && j.status === 'waiting'));
       const seg = (key, label, count) => h('button', {
         type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
         onClick: () => setFilter(key),
@@ -208,6 +288,16 @@
           ),
           h('span', { style: { fontSize: '10px', color: C.dim } }, en ? 'archived hidden by default' : '默认隐藏已归档'),
         ),
+        waitingJobs.length ? h('div', { style: { marginTop: '9px' } },
+          h('div', { style: WF_UI.sectionTitle },
+            (en ? 'Waiting tasks' : '等待中的任务') + ' · ' + waitingJobs.length,
+          ),
+          waitingJobs.map((job) => h(WfWaitingJobRow, {
+            key: job.id, job, jobs: wsJobs, sessionsSnap, lang,
+            onOpen: () => { if (typeof onOpenWaitingJob === 'function') onOpenWaitingJob(workspace, job.id); },
+            onChain: (target, kind) => { if (typeof onChainJob === 'function') onChainJob(target, kind); },
+          })),
+        ) : null,
         h('div', { style: { marginTop: '9px' } },
           sessions.length
             ? sessions.map((s) => h(WfSessionRow, {
@@ -223,7 +313,7 @@
       );
     }
 
-    function WfJobCard({ job, jobs, sessionsSnap, lang, onOpenSession }) {
+    function WfJobCard({ job, jobs, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob }) {
       const en = lang === 'en';
       const sessionLabel = wfJobSessionLabel(job, jobs, sessionsSnap, en);
       const relationLabel = wfJobRelationLabel(job, jobs, sessionsSnap, en);
@@ -231,17 +321,34 @@
         waiting: [en ? 'WAITING' : '等待中', C.accent],
         launching: [en ? 'STARTING' : '启动中', C.accent],
         launched: [en ? 'STARTED' : '已启动', C.text],
+        done: [en ? 'DONE' : '已完成', '#2da44e'],
         failed: [en ? 'FAILED' : '失败', '#e5534b'],
         cancelled: [en ? 'CANCELLED' : '已取消', C.dim],
       };
       const current = statusMap[job.status] || [job.status, C.dim];
       const isWaiting = job.status === 'waiting';
       const attachmentList = Array.isArray(job.attachments) ? job.attachments : [];
-      const promptText = job.prompt || (attachmentList.length ? (en ? 'Attachments only' : '仅附件') : '');
+      const promptText = wfJobPromptText(job, en);
       const targetTitle = job.sessionId
         ? wfSessionTitleOf(sessionsSnap, job.sessionId, job.sessionTitle)
         : '';
-      return h('div', { style: WF_UI.jobCard },
+      const editable = job.status === 'waiting';
+      const beginEdit = () => { if (editable && typeof onEditJob === 'function') onEditJob(job.id); };
+      return h('div', {
+        style: { ...WF_UI.jobCard, cursor: editable ? 'pointer' : 'default' },
+        role: editable ? 'button' : undefined,
+        tabIndex: editable ? 0 : undefined,
+        title: editable ? (en ? 'Click to edit this waiting task' : '点击编辑这个等待任务') : undefined,
+        onClick: editable ? beginEdit : undefined,
+        onKeyDown: editable
+          ? (ev) => {
+            if (ev.target !== ev.currentTarget) return;
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); beginEdit(); }
+          }
+          : undefined,
+        onMouseEnter: editable ? (e) => { e.currentTarget.style.borderColor = C.accent; } : undefined,
+        onMouseLeave: editable ? (e) => { e.currentTarget.style.borderColor = C.border; } : undefined,
+      },
         h('div', { style: WF_UI.jobHead },
           h('span', { style: WF_UI.jobSeq }, wfJobSeq(job)),
           h('span', { style: { ...WF_UI.jobStatus, color: current[1] } }, current[0]),
@@ -261,24 +368,41 @@
             (en ? 'Started in: ' : '已在会话：') + targetTitle,
           )
           : null,
+        job.status === 'done' && job.endedAt
+          ? h('div', { style: WF_UI.jobMeta },
+            (en ? 'Finished: ' : '完成于：') + wfFormatWhen(job.endedAt),
+          )
+          : null,
         job.status === 'waiting'
-          ? h('div', { style: WF_UI.jobMeta }, en ? 'This task starts automatically when its dependency is satisfied.' : '依赖满足后会自动开始，无需再点一次。')
+          ? h('div', { style: WF_UI.jobMeta },
+            en ? 'This task starts automatically when its dependency is satisfied. Click the card to edit it.'
+              : '依赖满足后会自动开始，无需再点一次。点击卡片可编辑。')
           : null,
         job.error
           ? h('div', { style: { ...WF_UI.jobMeta, color: '#e5534b', wordBreak: 'break-word' } }, job.error)
           : null,
         h('div', { style: { display: 'flex', gap: '5px', marginTop: '7px', flexWrap: 'wrap' } },
-          job.sessionId ? h('button', { type: 'button', style: WF_UI.smallBtn, onClick: () => onOpenSession(job.sessionId) }, en ? 'Open session' : '打开会话') : null,
-          isWaiting ? h('button', { type: 'button', style: WF_UI.smallBtn, onClick: () => wfCancelJob(job.id) }, en ? 'Cancel' : '取消') : null,
-          (!isWaiting && job.status !== 'launching') ? h('button', { type: 'button', style: WF_UI.smallBtn, title: en ? 'Remove this record; any running session is not stopped' : '只移除这条记录，不会停止已经在跑的会话', onClick: () => wfRemoveJob(job.id) }, en ? 'Remove' : '移除') : null,
+          job.sessionId ? h('button', {
+            type: 'button', style: WF_UI.smallBtn,
+            onClick: (ev) => { ev.stopPropagation(); onOpenSession(job.sessionId); },
+          }, en ? 'Open session' : '打开会话') : null,
+          isWaiting ? h(WfJobChainActions, { job, lang, onChain: onChainJob, stopPropagation: true }) : null,
+          isWaiting ? h('button', {
+            type: 'button', style: WF_UI.smallBtn,
+            onClick: (ev) => { ev.stopPropagation(); wfCancelJob(job.id); },
+          }, en ? 'Cancel' : '取消') : null,
+          (!isWaiting && job.status !== 'launching') ? h('button', {
+            type: 'button', style: WF_UI.smallBtn,
+            title: en ? 'Remove this record; any running session is not stopped' : '只移除这条记录，不会停止已经在跑的会话',
+            onClick: (ev) => { ev.stopPropagation(); wfRemoveJob(job.id); },
+          }, en ? 'Remove' : '移除') : null,
         ),
       );
     }
 
-    function WfJobList({ workspaceId, lang, jobs, sessionsSnap, onOpenSession }) {
+    function WfJobList({ workspaceId, lang, jobs, sessionsSnap, onOpenSession, onEditJob, onChainJob }) {
       const en = lang === 'en';
-      const list = (jobs || []).filter((j) => j && j.workspaceId === workspaceId)
-        .slice().sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+      const list = wfSortJobsBySeq((jobs || []).filter((j) => j && j.workspaceId === workspaceId));
       const finished = list.filter((j) => j.status !== 'waiting' && j.status !== 'launching').length;
       return h('div', { style: { marginTop: '4px' } },
         h('div', { style: WF_UI.sectionTitle },
@@ -291,7 +415,7 @@
         ),
         list.length
           ? list.map((job) => h(WfJobCard, {
-            key: job.id, job, jobs: list, sessionsSnap, lang, onOpenSession,
+            key: job.id, job, jobs: list, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
           }))
           : h('div', { style: WF_UI.empty },
             en ? 'No tasks yet. Use the composer above: pick a new session or queue in an existing session, then choose parallel or serial.'
@@ -299,12 +423,22 @@
       );
     }
 
-    function WfBoard({ workspaceId, anchorSessionId, anchorSessionTitle, lang, onBackSessions, onBackHome, onOpenCanvas, onOpenSession }) {
+    function WfBoard({ workspaceId, anchorSessionId, anchorSessionTitle, lang, onBackSessions, onBackHome, onOpenCanvas, onOpenSession, editJobId, onEditJob, portal, seed, onSeedConsumed, onChainJob }) {
       const en = lang === 'en';
       const wsSnap = useWfWorkspaces();
       const sessionsSnap = useWfSessionsList();
       const jobs = useWfJobs();
       const workspace = (wsSnap.items || []).find((w) => w && w.workspaceId === workspaceId) || null;
+      const editJob = editJobId ? (jobs || []).find((j) => j && j.id === editJobId && j.workspaceId === workspaceId) : null;
+      const waitingEditJob = editJob && editJob.status === 'waiting' ? editJob : null;
+      const activeSeed = !waitingEditJob && seed && seed.workspaceId === workspaceId ? seed : null;
+      const seedKey = activeSeed
+        ? 'seed:' + activeSeed.nonce + ':' + activeSeed.sessionMode + ':' + (activeSeed.afterTaskId || activeSeed.inheritTarget || '')
+        : 'new';
+      const beginEdit = (jobId) => { if (typeof onEditJob === 'function') onEditJob(jobId || ''); };
+      useEffect(() => {
+        if (editJobId && !waitingEditJob) beginEdit('');
+      }, [editJobId, waitingEditJob && waitingEditJob.id]);
       if (!workspace) {
         return h('div', { style: WF_UI.page },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' } },
@@ -333,15 +467,22 @@
           }, en ? 'Advanced canvas' : '高级画布') : null,
         ),
         h(WfJobComposer, {
-          key: workspaceId + ':' + (anchorSessionId || ''),
+          key: workspaceId + ':' + (anchorSessionId || '') + ':' + (waitingEditJob ? waitingEditJob.id : seedKey),
           workspaceId, anchorSessionId, anchorSessionTitle, lang,
+          editJob: waitingEditJob,
+          onEditDone: () => beginEdit(''),
+          portal,
+          seed: activeSeed,
+          onSeedConsumed,
         }),
-        h(WfJobList, { workspaceId, jobs, lang, sessionsSnap, onOpenSession }),
+        h(WfJobList, { workspaceId, jobs, lang, sessionsSnap, onOpenSession, onEditJob: beginEdit, onChainJob }),
       );
     }
 
     function WorkflowShell(props) {
       const sessionId = props && props.sessionId;
+      const usePortal = props && typeof props.useDocumentPortal === 'function' ? props.useDocumentPortal : () => null;
+      const Portal = usePortal();
       const lang = useWfPanelLang();
       const en = lang === 'en';
       const wsSnap = useWfWorkspaces();
@@ -356,16 +497,43 @@
       const [view, setView] = useState(initial.view);
       const [workspaceId, setWorkspaceId] = useState(initial.workspaceId || '');
       const [anchorSessionId, setAnchorSessionId] = useState(initial.anchorSessionId || '');
+      const [editJobId, setEditJobId] = useState('');
+      const [composeSeed, setComposeSeed] = useState(null);
       useEffect(() => {
         try { wfInitJobRunner(); } catch (_e) { /* ignore */ }
       }, []);
+      useEffect(() => {
+        const off = wfSubscribePanelIntent((rec) => {
+          if (!rec || String(rec.sessionId) !== String(sessionId)) return;
+          wfConsumePanelIntent(sessionId);
+          const sameBoard = rec.view === 'board'
+            && view === 'board'
+            && String(anchorSessionId) === String(sessionId)
+            && (rec.workspaceId === workspaceId || !rec.workspaceId);
+          if (sameBoard) return;
+          setWorkspaceId(rec.workspaceId || '');
+          setAnchorSessionId(sessionId);
+          setEditJobId('');
+          setComposeSeed(null);
+          setView(rec.view);
+        });
+        return off;
+      }, [sessionId, view, anchorSessionId, workspaceId]);
       const currentSummary = sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
       const currentWorkspace = wfFindWorkspaceForSession(wsSnap, sessionId, currentSummary);
-      const home = () => { setView('home'); setAnchorSessionId(''); };
-      const openWorkspace = (ws) => { setWorkspaceId(ws.workspaceId); setAnchorSessionId(''); setView('sessions'); };
-      const openBoard = (ws) => { setWorkspaceId(ws.workspaceId); setAnchorSessionId(''); setView('board'); };
+      const home = () => { setView('home'); setAnchorSessionId(''); setEditJobId(''); setComposeSeed(null); };
+      const openWorkspace = (ws) => { setWorkspaceId(ws.workspaceId); setAnchorSessionId(''); setEditJobId(''); setComposeSeed(null); setView('sessions'); };
+      const openBoard = (ws, jobId) => {
+        setWorkspaceId(ws.workspaceId);
+        setAnchorSessionId('');
+        setEditJobId(jobId || '');
+        setComposeSeed(null);
+        setView('board');
+      };
       const openSessionBoard = (session, wsId) => {
         if (!session || !session.id) return;
+        setEditJobId('');
+        setComposeSeed(null);
         if (String(session.id) === String(sessionId)) {
           setWorkspaceId(wsId || workspaceId);
           setAnchorSessionId(sessionId);
@@ -376,6 +544,8 @@
       };
       const openSessionCanvas = (session, wsId) => {
         if (!session || !session.id) return;
+        setEditJobId('');
+        setComposeSeed(null);
         if (String(session.id) === String(sessionId)) {
           setWorkspaceId(wsId || workspaceId);
           setAnchorSessionId(sessionId);
@@ -392,8 +562,26 @@
         }
       };
       const backToSessionsFromBoard = () => {
+        setEditJobId('');
+        setComposeSeed(null);
         setAnchorSessionId('');
         setView('sessions');
+      };
+      const beginEdit = (jobId) => {
+        setComposeSeed(null);
+        setEditJobId(jobId || '');
+      };
+      const chainJob = (job, kind) => {
+        if (!job || !job.id) return;
+        const seed = wfJobChainSeed(job, kind, job.workspaceId, Date.now());
+        if (!seed) return;
+        if (job.workspaceId && String(job.workspaceId) !== String(workspaceId)) {
+          setWorkspaceId(job.workspaceId);
+          setAnchorSessionId('');
+        }
+        setEditJobId('');
+        setComposeSeed(seed);
+        setView('board');
       };
       let body = null;
       if (view === 'home') {
@@ -405,6 +593,8 @@
           onOpenSessionBoard: openSessionBoard,
           onOpenSessionCanvas: openSessionCanvas,
           onOpenBoard: openBoard,
+          onOpenWaitingJob: openBoard,
+          onChainJob: chainJob,
         });
       } else if (view === 'board') {
         body = h(WfBoard, {
@@ -413,6 +603,12 @@
           onBackHome: home,
           onOpenCanvas: openBoardCanvas,
           onOpenSession: wfOpenSessionChat,
+          editJobId,
+          onEditJob: beginEdit,
+          portal: Portal,
+          seed: composeSeed,
+          onSeedConsumed: () => setComposeSeed(null),
+          onChainJob: chainJob,
         });
       } else {
         body = h('div', { style: { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } },

@@ -23,6 +23,79 @@
       return { view: rec.view, workspaceId: rec.workspaceId || '' };
     }
 
+    const wfPanelIntentSubs = new Set();
+
+    function wfSubscribePanelIntent(fn) {
+      if (typeof fn !== 'function') return () => {};
+      wfPanelIntentSubs.add(fn);
+      return () => { wfPanelIntentSubs.delete(fn); };
+    }
+
+    function wfRequestPanelIntent(sessionId, view, workspaceId) {
+      if (!sessionId || (view !== 'board' && view !== 'canvas')) return;
+      wfSetPanelIntent(sessionId, view, workspaceId);
+      const rec = { sessionId: String(sessionId), view, workspaceId: workspaceId || '' };
+      for (const fn of Array.from(wfPanelIntentSubs)) {
+        try { fn(rec); } catch (_e) { /* ignore */ }
+      }
+    }
+
+    /** Whether this session currently shows the plugin's Workflow tab in the expanded right sidebar. */
+    function wfWorkflowPanelIsOpen(service, sessionId) {
+      if (!service || !sessionId) return false;
+      try {
+        if (typeof service.isExpanded !== 'function' || !service.isExpanded()) return false;
+        const mounted = service.mounted && typeof service.mounted.getSnapshot === 'function'
+          ? service.mounted.getSnapshot()
+          : sessionId;
+        if (String(mounted) !== String(sessionId)) return false;
+        if (typeof service.active !== 'function') return false;
+        const tab = service.active();
+        return Boolean(tab && tab.kind === KIND);
+      } catch (_e) { return false; }
+    }
+
+    /** Hide the Workflow panel when it is already the visible tab; return whether it was closed. */
+    function wfCloseWorkflowPanel(service, sessionId) {
+      if (!wfWorkflowPanelIsOpen(service, sessionId)) return false;
+      try {
+        const tab = service.active();
+        if (!tab) return false;
+        if (typeof service.hide === 'function') {
+          service.hide(tab.id);
+          return true;
+        }
+        if (typeof service.toggleExpanded === 'function') {
+          service.toggleExpanded();
+          return true;
+        }
+      } catch (_e) { return false; }
+      return false;
+    }
+
+    function wfOpenWorkflowForSession(sessionId) {
+      if (!sessionId) return;
+      let sr = null;
+      try { sr = hostCtx && hostCtx.sidebarRight; } catch (_e) { sr = null; }
+      if (wfCloseWorkflowPanel(sr, sessionId)) return;
+      const workspaceId = wfWorkspaceIdForSession(sessionId);
+      if (workspaceId) wfRequestPanelIntent(sessionId, 'board', workspaceId);
+      if (!sr || typeof sr.openTab !== 'function') return;
+      let tries = 0;
+      const mounted = () => {
+        try {
+          return sr.mounted && typeof sr.mounted.getSnapshot === 'function' ? sr.mounted.getSnapshot() : sessionId;
+        } catch (_e) { return sessionId; }
+      };
+      const open = () => {
+        if (mounted() !== sessionId) return;
+        try { sr.openTab(KIND); return; } catch (_e) { /* no session surface is mounted yet */ }
+        tries += 1;
+        if (tries < 20) setTimeout(open, 120);
+      };
+      open();
+    }
+
     /** Once the right sidebar reports the new session, bring the Workflow tab forward. */
     function wfFocusWorkflowTabWhenMounted(sessionId) {
       let sr = null;
@@ -90,80 +163,46 @@
 
     const WF_EMPTY_SESSIONS = { ids: [], byId: {}, phase: 'loading' };
 
-    function useWfWorkspaces() {
-      const [snap, setSnap] = useState(() => {
-        const svc = wfGetWorkspacesSvc();
-        try {
-          if (svc && svc.list && typeof svc.list.getSnapshot === 'function') return svc.list.getSnapshot() || WF_EMPTY_WS;
-        } catch (_e) { /* ignore */ }
-        return WF_EMPTY_WS;
-      });
-      useEffect(() => {
-        let off = null;
-        let retry = null;
-        let alive = true;
-        const attach = () => {
-          if (!alive) return;
-          const svc = wfGetWorkspacesSvc();
-          const src = svc && svc.list;
-          if (!src || typeof src.getSnapshot !== 'function') {
-            try { setSnap({ ...WF_EMPTY_WS, state: 'error' }); } catch (_e) { /* ignore */ }
-            retry = setTimeout(attach, 1200);
-            return;
-          }
-          const sync = () => {
+    /** Build a live-snapshot hook for one optional list service. */
+    function wfMakeListSnapshotHook(getService, fallback, marksUnavailable) {
+      return function useListSnapshot() {
+        const [snap, setSnap] = useState(() => wfListSnapshot(getService()) || fallback);
+        useEffect(() => {
+          let off = null;
+          let retry = null;
+          let alive = true;
+          const attach = () => {
             if (!alive) return;
-            try { setSnap(src.getSnapshot() || WF_EMPTY_WS); } catch (_e) { /* keep last */ }
+            const svc = getService();
+            const src = svc && svc.list;
+            if (!src || typeof src.getSnapshot !== 'function') {
+              if (marksUnavailable) {
+                try { setSnap({ ...fallback, state: 'error' }); } catch (_e) { /* ignore */ }
+              }
+              retry = setTimeout(attach, 1200);
+              return;
+            }
+            const sync = () => {
+              if (!alive) return;
+              try { setSnap(src.getSnapshot() || fallback); } catch (_e) { /* keep last */ }
+            };
+            sync();
+            try { off = src.subscribe(sync); } catch (_e) { /* unavailable */ }
           };
-          sync();
-          try { off = src.subscribe(sync); } catch (_e) { /* unavailable */ }
-        };
-        attach();
-        return () => {
-          alive = false;
-          if (retry) clearTimeout(retry);
-          if (typeof off === 'function') { try { off(); } catch (_e) { /* ignore */ } }
-        };
-      }, []);
-      return snap || WF_EMPTY_WS;
+          attach();
+          return () => {
+            alive = false;
+            if (retry) clearTimeout(retry);
+            if (typeof off === 'function') { try { off(); } catch (_e) { /* ignore */ } }
+          };
+        }, []);
+        return snap || fallback;
+      };
     }
 
-    function useWfSessionsList() {
-      const [snap, setSnap] = useState(() => {
-        const svc = wfGetSessionsSvc();
-        try {
-          if (svc && svc.list && typeof svc.list.getSnapshot === 'function') return svc.list.getSnapshot() || WF_EMPTY_SESSIONS;
-        } catch (_e) { /* ignore */ }
-        return WF_EMPTY_SESSIONS;
-      });
-      useEffect(() => {
-        let off = null;
-        let retry = null;
-        let alive = true;
-        const attach = () => {
-          if (!alive) return;
-          const svc = wfGetSessionsSvc();
-          const src = svc && svc.list;
-          if (!src || typeof src.getSnapshot !== 'function') {
-            retry = setTimeout(attach, 1200);
-            return;
-          }
-          const sync = () => {
-            if (!alive) return;
-            try { setSnap(src.getSnapshot() || WF_EMPTY_SESSIONS); } catch (_e) { /* keep last */ }
-          };
-          sync();
-          try { off = src.subscribe(sync); } catch (_e) { /* unavailable */ }
-        };
-        attach();
-        return () => {
-          alive = false;
-          if (retry) clearTimeout(retry);
-          if (typeof off === 'function') { try { off(); } catch (_e) { /* ignore */ } }
-        };
-      }, []);
-      return snap || WF_EMPTY_SESSIONS;
-    }
+    const useWfWorkspaces = wfMakeListSnapshotHook(wfGetWorkspacesSvc, WF_EMPTY_WS, true);
+
+    const useWfSessionsList = wfMakeListSnapshotHook(wfGetSessionsSvc, WF_EMPTY_SESSIONS, false);
 
     function useWfJobs() {
       const [jobs, setJobs] = useState(() => wfJobs.slice());

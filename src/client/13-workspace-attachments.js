@@ -122,6 +122,54 @@
       if (ids.length) wfDeleteAttachmentBlobs(ids).catch(() => {});
     }
 
+    /** Store composer drafts and report which blobs this call added; failures roll back only those. */
+    async function wfPersistAttachmentDrafts(drafts, options) {
+      const opts = options || {};
+      const existing = new Set(Array.isArray(opts.existingIds) ? opts.existingIds : []);
+      const meta = [];
+      const addedIds = [];
+      try {
+        for (const draft of (Array.isArray(drafts) ? drafts : [])) {
+          const file = draft && draft.file;
+          if (!file) {
+            if (opts.skipMissing) continue;
+            const name = String((draft && draft.name) || '');
+            throw new Error(typeof opts.missingMessage === 'function'
+              ? opts.missingMessage(name)
+              : 'Attachment data is missing: ' + name);
+          }
+          const id = draft.id ? String(draft.id) : wfNewAttachmentId();
+          const mediaType = String(draft.mediaType || file.type || '');
+          const kind = draft.kind === 'image' && wfIsImageType(mediaType) ? 'image' : 'file';
+          const name = String(draft.name || file.name || (kind === 'image' ? 'image.png' : 'file'));
+          const size = Number(draft.size != null ? draft.size : file.size) || 0;
+          wfAttachmentMemory.set(id, file);
+          await wfPutAttachmentBlob({ id, name, mediaType, size, file });
+          if (!existing.has(id)) addedIds.push(id);
+          meta.push({ id, kind, name, mediaType, size });
+        }
+      } catch (err) {
+        if (addedIds.length) await wfDeleteAttachmentBlobs(addedIds).catch(() => {});
+        throw err;
+      }
+      return { meta, addedIds };
+    }
+
+    /** Load stored attachment bytes for the edit composer; missing blobs are marked, not dropped. */
+    async function wfLoadAttachmentDrafts(metas) {
+      const loaded = [];
+      for (const meta of (Array.isArray(metas) ? metas : [])) {
+        let file = null;
+        try { file = await wfGetAttachmentBlob(meta.id); } catch (_e) { file = null; }
+        let previewUrl = '';
+        if (file && meta.kind === 'image') {
+          try { previewUrl = URL.createObjectURL(file); } catch (_e) { previewUrl = ''; }
+        }
+        loaded.push({ ...meta, file, previewUrl, missing: !file });
+      }
+      return loaded;
+    }
+
     function wfAttachmentSummary(attachments, en, max) {
       const list = (Array.isArray(attachments) ? attachments : [])
         .filter(Boolean)
