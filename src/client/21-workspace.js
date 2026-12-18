@@ -241,6 +241,21 @@
       ));
     }
 
+    /** Shared three-way archive filter used by the workspace list and the task flow. */
+    function WfArchiveTabs({ filter, onChange, lang, counts, noun }) {
+      const en = lang === 'en';
+      const items = [
+        ['active', en ? 'Active' : '未归档', counts && counts.active],
+        ['all', en ? (noun ? 'All ' + noun : 'All') : ('全部' + (noun || '')), counts && counts.all],
+        ['archived', en ? 'Archived' : '已归档', counts && counts.archived],
+      ];
+      return h('div', { style: WF_UI.seg },
+        items.map(([key, label, count]) => h('button', {
+          key, type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
+          onClick: () => onChange(key),
+        }, label + (count !== undefined ? ' ' + count : ''))));
+    }
+
     function WfWorkspaceSessions({ workspaceId, lang, onBack, onOpenSessionBoard, onOpenSessionCanvas, onOpenBoard, onOpenWaitingJob, onChainJob }) {
       const en = lang === 'en';
       const wsSnap = useWfWorkspaces();
@@ -257,20 +272,13 @@
         );
       }
       const allSessions = wfWorkspaceSessions(workspace, sessionsSnap, 'all', wsSnap.archivedSessionIds);
-      const activeCount = allSessions.filter((s) => !s.archived).length;
-      const archivedCount = allSessions.filter((s) => s.archived).length;
-      const sessions = filter === 'active'
-        ? allSessions.filter((s) => !s.archived)
-        : (filter === 'archived' ? allSessions.filter((s) => s.archived) : allSessions);
+      const sessionCounts = wfArchiveCounts(allSessions, (s) => s.archived);
+      const sessions = allSessions.filter((s) => wfArchiveFilterMatches(filter, s.archived));
       const wsJobs = jobs.filter((j) => j && j.workspaceId === workspaceId);
       const activeJobs = wsJobs.filter((j) => j.status === 'waiting' || j.status === 'launching').length;
       const waitingJobs = filter === 'archived'
         ? []
         : wfSortJobsNewestFirst(wsJobs.filter((j) => j && j.status === 'waiting'));
-      const seg = (key, label, count) => h('button', {
-        type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
-        onClick: () => setFilter(key),
-      }, label + (count !== undefined ? ' ' + count : ''));
       return h('div', { style: WF_UI.page },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' } },
           h('button', { type: 'button', style: WF_UI.smallBtn, onClick: onBack }, en ? '← Workspaces' : '← 工作区'),
@@ -290,11 +298,11 @@
           ),
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' } },
-          h('div', { style: WF_UI.seg },
-            seg('active', en ? 'Active' : '未归档', activeCount),
-            seg('all', en ? 'All' : '全部会话', allSessions.length),
-            seg('archived', en ? 'Archived' : '已归档', archivedCount),
-          ),
+          h(WfArchiveTabs, {
+            filter, onChange: setFilter, lang,
+            counts: sessionCounts,
+            noun: en ? '' : '会话',
+          }),
           h('span', { style: { fontSize: '10px', color: C.dim } }, en ? 'archived hidden by default' : '默认隐藏已归档'),
         ),
         waitingJobs.length ? h('div', { style: { marginTop: '9px' } },

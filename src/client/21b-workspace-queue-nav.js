@@ -127,7 +127,7 @@
     /** One task/session node drawn inside the shared workflow canvas. */
     function WfQueueCanvasNode({ node, lang, jobs, sessionsSnap, workspaceLabel, onOpenJob, onOpenSession, onChainJob }) {
       const view = wfQueueNodeView(node, { lang, jobs, sessionsSnap });
-      const { isSession, job, sessionId, missing, statusColor, hasActions, title, statusLabel, relation, prompt } = view;
+      const { isSession, job, sessionId, missing, masked, deleted, statusColor, hasActions, title, statusLabel, relation, prompt } = view;
       const stop = (ev) => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); };
       const open = () => {
         if (isSession) onOpenSession(node);
@@ -138,14 +138,14 @@
         style: {
           ...S.node,
           left: node.x + WORLD_PAD, top: node.y + WORLD_PAD,
-          cursor: 'pointer', userSelect: 'none',
-          border: missing ? '1px dashed ' + C.dim : '1px solid ' + C.border,
-          opacity: missing ? 0.78 : 1,
+          cursor: deleted ? 'default' : 'pointer', userSelect: 'none',
+          border: masked ? '1px dashed ' + C.dim : '1px solid ' + C.border,
+          opacity: masked ? 0.78 : 1,
         },
         onMouseDown: stop,
-        onClick: (ev) => { stop(ev); open(); },
-        onMouseEnter: (e) => { e.currentTarget.style.borderColor = C.accent; },
-        onMouseLeave: (e) => { e.currentTarget.style.borderColor = missing ? C.dim : C.border; },
+        onClick: (ev) => { stop(ev); if (!deleted) open(); },
+        onMouseEnter: (e) => { if (!deleted) e.currentTarget.style.borderColor = C.accent; },
+        onMouseLeave: (e) => { e.currentTarget.style.borderColor = masked ? C.dim : C.border; },
       },
         h('div', { style: S.nodeChromeClip },
           h('div', { style: { ...S.topBar, background: statusColor } }),
@@ -160,7 +160,7 @@
           },
         },
           h('span', {
-            className: isSession ? undefined : wfJobStatusClassName(job.status),
+            className: isSession || deleted ? undefined : wfJobStatusClassName(job.status),
             style: { fontSize: '10px', fontWeight: 600, color: statusColor, whiteSpace: 'nowrap' },
           }, statusLabel),
           workspaceLabel
@@ -198,6 +198,17 @@
             onClick: stop,
           }, h(WfJobChainActions, { job, lang, onChain: onChainJob, stopPropagation: true }))
           : null,
+        masked
+          ? h('div', {
+            className: 'dsh-wc-flow-mask',
+            style: {
+              position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none', borderRadius: '10px',
+              background: deleted
+                ? 'repeating-linear-gradient(135deg, rgba(128,128,128,0.10) 0 6px, rgba(128,128,128,0.26) 6px 12px)'
+                : 'repeating-linear-gradient(135deg, rgba(128,128,128,0.05) 0 6px, rgba(128,128,128,0.15) 6px 12px)',
+            },
+          })
+          : null,
       );
     }
 
@@ -206,14 +217,22 @@
       const en = useWfPanelLang() === 'en';
       useEffect(() => { ensureStyles(); }, []);
       const jobs = useWfJobs();
+      const tombstones = useWfJobTombstones();
       const sessionsSnap = useWfSessionsList();
       const wsSnap = useWfWorkspaces();
+      const [filter, setFilter] = useState('active');
       const queued = wfQueuedJobs(jobs);
+      const archivedIds = new Set(Array.isArray(wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
+      const jobCounts = wfArchiveCounts(jobs, (job) => wfJobIsArchived(job, archivedIds));
+      const matchFilter = (job) => wfArchiveFilterMatches(filter, wfJobIsArchived(job, archivedIds));
       const workspaceLabel = (id) => {
         const ws = wfFindWorkspaceById(wsSnap, id);
         return ws ? wfWorkspaceLabel(ws) : '';
       };
-      const flow = wfQueueFlowLayout(wfQueueFlowGraph(wfSortJobsNewestFirst(jobs), sessionsSnap, wsSnap), {
+      const flow = wfQueueFlowLayout(wfQueueFlowGraph(
+        wfSortJobsNewestFirst(jobs.filter(matchFilter)),
+        sessionsSnap, wsSnap, tombstones.filter(matchFilter),
+      ), {
         workspaceOrder: (wsSnap.items || []).map((w) => w && w.workspaceId),
         workspaceLabel,
         unknownLabel: en ? 'Unassigned' : '未归属',
@@ -248,7 +267,7 @@
         wfOpenSessionWithView(sessionId, 'board', ws ? ws.workspaceId : '');
       };
       const flowView = flow.nodes.length ? {
-        nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version,
+        nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version, arrows: true,
         renderNode: (node) => h(WfQueueCanvasNode, {
           key: node.key, node, lang: en ? 'en' : 'zh', jobs, sessionsSnap,
           workspaceLabel: workspaceLabel(node.workspaceId),
@@ -272,10 +291,18 @@
             (en ? queued.length + ' queued · ' : '排队中 ' + queued.length + ' · ')
             + (en ? jobs.length + ' total' : '共 ' + jobs.length + ' 个任务')),
         ),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px', marginBottom: '8px' } },
+          h(WfArchiveTabs, {
+            filter, onChange: setFilter, lang: en ? 'en' : 'zh',
+            counts: jobCounts,
+            noun: en ? 'tasks' : '任务',
+          }),
+          h('span', { style: { fontSize: '10px', color: C.dim } }, en ? 'archived hidden by default' : '默认隐藏已归档'),
+        ),
         h('div', { style: { ...WF_UI.hint, marginTop: 0, marginBottom: '14px' } },
           en
-            ? 'All session tasks and their waits are shown. Each workspace is a lane; each connected chain or tree is its own vertical band, with branches side by side. Pan sideways for other workspaces. Click a task to locate its board, or a session to open it; waiting task nodes carry their actions.'
-            : '展示全部会话任务及其等待关系。每个工作区一列；每一组连通的链路/分叉是一条独立的竖向流程，分叉并排。横向平移可看到其他工作区。点任务定位到对应任务板，点会话进入该会话；等待中的任务节点还带有操作按钮。'),
+            ? 'Inside each chain, newer tasks sit above older ones, and arrows point from a prerequisite to the task that follows it. Each workspace is a lane; independent chains sit side by side at the same level, with branches side by side inside a chain. Pan sideways for other workspaces. Click a task to locate its board, or a session to open it; waiting task nodes carry their actions.'
+            : '同一条链内，最新的任务在最上、越早的越靠下；箭头从前置任务指向后续任务。每个工作区一列，同一工作区的多条独立流程并排在同一等级，链内分叉也并排。横向平移可看到其他工作区。点任务定位到对应任务板，点会话进入该会话；等待中的任务节点还带有操作按钮。'),
         flowView
           ? h('div', {
             style: {
@@ -284,6 +311,9 @@
               background: C.base,
             },
           }, h(CanvasBoundary, null, h(WorkflowCanvas, { sessionId: '', flowView })))
-          : h('div', { style: WF_UI.empty }, en ? 'No session tasks yet.' : '还没有会话任务。'),
+          : h('div', { style: WF_UI.empty },
+            en
+              ? (filter === 'archived' ? 'No archived tasks.' : 'No session tasks yet.')
+              : (filter === 'archived' ? '没有已归档任务。' : '还没有会话任务。')),
       );
     }

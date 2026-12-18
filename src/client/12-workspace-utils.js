@@ -4,6 +4,8 @@
 
     const WF_JOBS_KEY = STORAGE_PREFIX + 'session-jobs';
 
+    const WF_JOB_TOMBSTONES_KEY = STORAGE_PREFIX + 'session-job-tombstones';
+
     const WF_JOB_IDLE_SETTLE_MS = 650;
 
     let wfPanelIntent = null;
@@ -209,6 +211,21 @@
       return true;
     }
 
+    /** Whether an item with the given archive state belongs to the requested range. */
+    function wfArchiveFilterMatches(filter, archived) {
+      if (filter === 'active') return !archived;
+      if (filter === 'archived') return Boolean(archived);
+      return true;
+    }
+
+    /** Counts for the shared active / all / archived tabs. */
+    function wfArchiveCounts(items, isArchived) {
+      const list = Array.isArray(items) ? items : [];
+      let archived = 0;
+      for (const item of list) if (isArchived(item)) archived += 1;
+      return { active: list.length - archived, all: list.length, archived };
+    }
+
     /** Sessions of one workspace in the requested archive range, newest first. */
     function wfWorkspaceSessions(workspace, sessionsSnap, filter, archivedIds) {
       const archivedSet = new Set(Array.isArray(archivedIds) ? archivedIds : []);
@@ -219,8 +236,7 @@
         const summary = byId[id];
         if (!wfIsUserFacingSession(summary)) continue;
         const isArchived = archivedSet.has(id);
-        if (filter === 'active' && isArchived) continue;
-        if (filter === 'archived' && !isArchived) continue;
+        if (!wfArchiveFilterMatches(filter, isArchived)) continue;
         out.push({ ...summary, id: summary.id || id, archived: isArchived });
       }
       out.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
@@ -294,6 +310,39 @@
       return arr.some((j) => j && j.id !== id
         && (j.inheritJobId === id || j.afterJobId === id || j.afterTaskId === id)
         && (j.status === 'waiting' || j.status === 'launching'));
+    }
+
+    /** A task's archive state follows the session it runs in, or will queue in. */
+    function wfJobIsArchived(job, archivedIds) {
+      if (!job) return false;
+      const ids = archivedIds instanceof Set
+        ? archivedIds
+        : new Set(Array.isArray(archivedIds) ? archivedIds : []);
+      const sessionId = String(job.sessionId || job.inheritSessionId || '');
+      return Boolean(sessionId && ids.has(sessionId));
+    }
+
+    /** Tombstone snapshot: chain links and archive state only, never task content. */
+    function wfJobTombstoneOf(job, deletedAt) {
+      if (!job) return null;
+      return {
+        id: job.id,
+        seq: job.seq,
+        workspaceId: job.workspaceId,
+        workspaceTitle: job.workspaceTitle,
+        status: job.status,
+        lang: job.lang,
+        sessionMode: job.sessionMode,
+        relation: job.relation,
+        inheritSessionId: job.inheritSessionId,
+        inheritJobId: job.inheritJobId,
+        afterJobId: job.afterJobId,
+        afterTaskId: job.afterTaskId,
+        afterSessionId: job.afterSessionId,
+        afterSessionTitle: job.afterSessionTitle,
+        sessionId: job.sessionId,
+        deletedAt: Number(deletedAt) || 0,
+      };
     }
 
     function wfJobSeq(job) {

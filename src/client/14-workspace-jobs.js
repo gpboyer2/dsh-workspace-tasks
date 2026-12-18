@@ -1,12 +1,12 @@
     /** @file 会话任务的本地存储、依赖判定与调度器。 */
 
     // ---------- reactive job store + notice store ----------
-    function wfNormalizeJob(raw) {
+    function wfNormalizeJob(raw, options) {
       if (!raw || typeof raw !== 'object' || !raw.id) return null;
       const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
       const attachments = (Array.isArray(raw.attachments) ? raw.attachments : [])
         .map(wfNormalizeAttachmentMeta).filter(Boolean);
-      if (!prompt && !attachments.length) return null;
+      if (!prompt && !attachments.length && !(options && options.allowEmpty)) return null;
       const sessionMode = raw.sessionMode === 'inherit' ? 'inherit' : 'new';
       const relation = wfJobRelationValue(raw.relation, { legacyAfterJob: true });
       const status = ['waiting', 'launching', 'launched', 'done', 'failed', 'cancelled'].includes(raw.status) ? raw.status : 'failed';
@@ -52,9 +52,28 @@
       } catch (_e) { return []; }
     }
 
+    /** Removed-task tombstones: kept only while their chain still has an active task. */
+    function wfReadJobTombstones() {
+      try {
+        const raw = window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return [];
+        return arr.map((item) => {
+          const job = wfNormalizeJob(item, { allowEmpty: true });
+          const deletedAt = Number(item && item.deletedAt) || 0;
+          return job && deletedAt ? { ...job, deletedAt } : null;
+        }).filter(Boolean);
+      } catch (_e) { return []; }
+    }
+
     let wfJobs = wfReadJobs();
 
+    let wfJobTombstones = wfReadJobTombstones();
+
     const wfJobSubs = new Set();
+
+    const wfJobTombstoneSubs = new Set();
 
     const wfNoticeSubs = new Set();
 
@@ -69,6 +88,28 @@
     function wfEmitJobs() {
       wfPersistJobs();
       for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    function wfPersistJobTombstones() {
+      try { window.localStorage.setItem(WF_JOB_TOMBSTONES_KEY, JSON.stringify(wfJobTombstones)); } catch (_e) { /* storage unavailable */ }
+    }
+
+    function wfEmitJobTombstones() {
+      wfPersistJobTombstones();
+      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    /** Drop tombstones whose whole chain no longer contains a live task. */
+    function wfPruneJobTombstones() {
+      if (!wfJobTombstones.length) return 0;
+      const flow = wfQueueFlowGraph(wfJobs, { byId: {} }, { items: [], archivedSessionIds: [] }, wfJobTombstones);
+      const keep = new Set(flow.nodes.filter((n) => n.deleted).map((n) => n.id));
+      const next = wfJobTombstones.filter((t) => keep.has(t.id));
+      const dropped = wfJobTombstones.length - next.length;
+      if (!dropped) return 0;
+      wfJobTombstones = next;
+      wfPersistJobTombstones();
+      return dropped;
     }
 
     function wfNotify(text) {
@@ -161,6 +202,7 @@
         if (keep.size < MAX_FINISHED || referenced.has(j.id)) keep.add(j.id);
       }
       wfJobs = wfJobs.filter((j) => isActive(j) || keep.has(j.id));
+      if (wfPruneJobTombstones()) wfEmitJobTombstones();
     }
 
     // ---------- scheduler: session jobs, dependencies, cross-tab safety ----------
@@ -491,7 +533,13 @@
       }
       try {
         window.addEventListener('storage', (ev) => {
-          if (!ev || ev.key !== WF_JOBS_KEY) return;
+          if (!ev) return;
+          if (ev.key === WF_JOB_TOMBSTONES_KEY) {
+            wfJobTombstones = wfReadJobTombstones();
+            for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+            return;
+          }
+          if (ev.key !== WF_JOBS_KEY) return;
           wfJobs = wfReadJobs();
           for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
           try { wfSyncJobWatches(); } catch (_e) { /* optional */ }
@@ -682,6 +730,22 @@
       });
     }
 
+    /** Release removed tasks' resources and remember them as tombstones until their chain is gone. */
+    function wfRetireJobs(removed) {
+      if (!removed.length) return;
+      const ids = new Set(removed.map((job) => job.id));
+      for (const job of removed) {
+        wfCleanupJobAttachments(job);
+        wfReleaseJobWatch(job.id);
+        wfJobRunIdleSince.delete(job.id);
+      }
+      const deletedAt = Date.now();
+      wfJobTombstones = [
+        ...wfJobTombstones.filter((t) => t && !ids.has(t.id)),
+        ...removed.map((job) => wfJobTombstoneOf(job, deletedAt)),
+      ];
+    }
+
     function wfRemoveJob(id) {
       const job = wfFindJob(id);
       if (!job) return;
@@ -690,11 +754,11 @@
         wfNotify(job.lang === 'en' ? 'Another active task still depends on this one.' : '还有任务依赖它，不能移除。');
         return;
       }
-      wfCleanupJobAttachments(job);
-      wfReleaseJobWatch(id);
-      wfJobRunIdleSince.delete(id);
+      wfRetireJobs([job]);
       wfJobs = wfJobs.filter((j) => j && j.id !== id);
+      wfPruneJobTombstones();
       wfEmitJobs();
+      wfEmitJobTombstones();
     }
 
     function wfClearFinishedJobs(workspaceId) {
@@ -706,14 +770,10 @@
         drop.add(j.id);
       }
       if (!drop.size) return 0;
-      for (const j of wfJobs) {
-        if (j && drop.has(j.id)) {
-          wfCleanupJobAttachments(j);
-          wfReleaseJobWatch(j.id);
-          wfJobRunIdleSince.delete(j.id);
-        }
-      }
+      wfRetireJobs(wfJobs.filter((j) => j && drop.has(j.id)));
       wfJobs = wfJobs.filter((j) => !drop.has(j.id));
+      wfPruneJobTombstones();
+      wfEmitJobTombstones();
       wfEmitJobs();
       return drop.size;
     }

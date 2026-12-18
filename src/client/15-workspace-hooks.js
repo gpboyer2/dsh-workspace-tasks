@@ -230,6 +230,17 @@
       return jobs;
     }
 
+    function useWfJobTombstones() {
+      const [tombstones, setTombstones] = useState(() => wfJobTombstones.slice());
+      useEffect(() => {
+        const sync = () => setTombstones(wfJobTombstones.slice());
+        wfJobTombstoneSubs.add(sync);
+        sync();
+        return () => { wfJobTombstoneSubs.delete(sync); };
+      }, []);
+      return tombstones;
+    }
+
     function useWfNotice() {
       const [notice, setNotice] = useState(() => wfNotice);
       useEffect(() => {

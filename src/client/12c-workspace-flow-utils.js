@@ -14,19 +14,22 @@
 
     const WF_FLOW_BAND_GAP = 56;
 
-    /**
-     * Build the task flow: every stored task plus the tasks and sessions it
-     * waits for or queues into. Edges point from prerequisite to dependent.
-     */
-    function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap) {
-      const list = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
-      const byId = new Map(list.map((j) => [String(j.id), j]));
+    /** Build the task flow from live tasks and tombstones, dropping chains with no live task. */
+    function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap, tombstones) {
+      const live = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
+      const liveIds = new Set(live.map((j) => String(j.id)));
+      const dead = (Array.isArray(tombstones) ? tombstones : [])
+        .filter((j) => j && j.id && !liveIds.has(String(j.id)));
+      const byId = new Map();
+      for (const job of dead) byId.set(String(job.id), job);
+      for (const job of live) byId.set(String(job.id), job);
       const nodes = [];
       const nodeKeys = new Set();
       const edges = [];
       const edgeKeys = new Set();
       const addEdge = (from, to, kind) => {
-        const key = from + '>' + to + ':' + kind;
+        // One link pair means one line, even when wait and queue point at the same target.
+        const key = from + '>' + to;
         if (edgeKeys.has(key)) return;
         edgeKeys.add(key);
         edges.push({ from, to, kind });
@@ -47,10 +50,14 @@
         return key;
       };
       const visitJob = (job) => {
-        const key = 'j:' + String(job.id);
+        const id = String(job.id);
+        const key = 'j:' + id;
         if (nodeKeys.has(key)) return key;
         nodeKeys.add(key);
-        nodes.push({ key, kind: 'job', id: String(job.id), job, workspaceId: String(job.workspaceId || '') });
+        nodes.push({
+          key, kind: 'job', id, job, workspaceId: String(job.workspaceId || ''),
+          deleted: !liveIds.has(id),
+        });
         const wait = wfJobWaitTarget(job);
         if (wait) {
           let from = '';
@@ -75,14 +82,43 @@
         }
         return key;
       };
-      for (const job of list) visitJob(job);
-      return { nodes, edges };
+      for (const job of live) visitJob(job);
+      for (const job of dead) visitJob(job);
+      // Drop components that no longer contain a live task.
+      const near = new Map(nodes.map((n) => [n.key, []]));
+      for (const e of edges) {
+        if (!near.has(e.from) || !near.has(e.to)) continue;
+        near.get(e.from).push(e.to);
+        near.get(e.to).push(e.from);
+      }
+      const byKey = new Map(nodes.map((n) => [n.key, n]));
+      const visited = new Set();
+      const keep = new Set();
+      for (const node of nodes) {
+        if (visited.has(node.key)) continue;
+        const comp = [];
+        const queue = [node.key];
+        visited.add(node.key);
+        for (let qi = 0; qi < queue.length; qi += 1) {
+          const key = queue[qi];
+          comp.push(byKey.get(key));
+          for (const other of near.get(key)) {
+            if (visited.has(other)) continue;
+            visited.add(other);
+            queue.push(other);
+          }
+        }
+        if (comp.some((n) => n && n.kind === 'job' && !n.deleted)) {
+          for (const n of comp) if (n) keep.add(n.key);
+        }
+      }
+      return {
+        nodes: nodes.filter((n) => keep.has(n.key)),
+        edges: edges.filter((e) => keep.has(e.from) && keep.has(e.to)),
+      };
     }
 
-    /**
-     * Lay every task flow out on one canvas: workspaces are lanes, each connected
-     * chain/tree is a vertical band inside its lane, and branches sit side by side.
-     */
+    /** Lay the task flow out in lanes; each chain reads bottom-up, chains side by side. */
     function wfQueueFlowLayout(graph, options) {
       const opts = options && typeof options === 'object' ? options : {};
       const nodes = graph && Array.isArray(graph.nodes) ? graph.nodes : [];
@@ -183,17 +219,19 @@
           ), 0);
           bands.push({ compId, compNodes, rows, widest, maxLevel, maxSeq });
         }
+        // Newest chain on the left; every chain starts at the same top level.
         bands.sort((a, b) => b.maxSeq - a.maxSeq || a.compId - b.compId);
         let bandX = 0;
         let maxBandHeight = 0;
         for (const band of bands) {
           const bandWidth = band.widest * NODE_W + (band.widest - 1) * WF_FLOW_NODE_GAP_X;
-          const bandBottom = WF_FLOW_LANE_TOP
-            + (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
-          maxBandHeight = Math.max(maxBandHeight, bandBottom);
+          const bandHeight = (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
+          maxBandHeight = Math.max(maxBandHeight, bandHeight);
           const levels = Array.from(band.rows.keys()).sort((a, b) => a - b);
           for (const lv of levels) {
             const row = band.rows.get(lv).slice().sort(nodeSort);
+            // The flow reads newest-first: the highest dependency level sits on top.
+            const rowY = WF_FLOW_LANE_TOP + (band.maxLevel - lv) * (NODE_H + WF_FLOW_LEVEL_GAP_Y);
             row.forEach((node, i) => {
               placed.push({
                 ...node,
@@ -201,7 +239,7 @@
                 refId: node.id,
                 sessionId: node.kind === 'session' ? node.id : '',
                 x: cursorX + WF_FLOW_LANE_PAD + bandX + i * (NODE_W + WF_FLOW_NODE_GAP_X),
-                y: WF_FLOW_LANE_TOP + lv * (NODE_H + WF_FLOW_LEVEL_GAP_Y),
+                y: rowY,
                 w: NODE_W, h: NODE_H, level: lv,
               });
             });
@@ -210,6 +248,7 @@
         }
         const laneNodes = Array.from(byComp.values()).flat();
         const laneWidth = WF_FLOW_LANE_PAD * 2 + Math.max(0, bandX - WF_FLOW_BAND_GAP);
+        const laneHeight = WF_FLOW_LANE_TOP + maxBandHeight + WF_FLOW_LANE_BOTTOM;
         let title = typeof opts.workspaceLabel === 'function' ? String(opts.workspaceLabel(wsId) || '') : '';
         if (!title) {
           const named = laneNodes.find((n) => n.kind === 'job' && n.job && n.job.workspaceTitle);
@@ -217,18 +256,23 @@
         }
         comments.push({
           id: 'lane:' + (wsId || 'unknown'),
-          x: cursorX, y: 0, w: laneWidth,
-          h: maxBandHeight + WF_FLOW_LANE_BOTTOM,
+          x: cursorX, y: 0, w: laneWidth, h: laneHeight,
           title, body: '', color: 'gray', fontSize: 'sm', zoomScale: true,
         });
         cursorX += laneWidth + WF_FLOW_LANE_GAP_X;
       }
+      const placedByKey = new Map(placed.map((n) => [n.key, n]));
       const edgeFlow = edges
         .filter((e) => byKey.has(e.from) && byKey.has(e.to))
-        .map((e) => ({
-          id: 'flow:' + e.from + '>' + e.to + ':' + e.kind,
-          from: e.from, to: e.to, type: 'prompt',
-        }));
+        .map((e) => {
+          const fromNode = placedByKey.get(e.from);
+          const toNode = placedByKey.get(e.to);
+          return {
+            id: 'flow:' + e.from + '>' + e.to + ':' + e.kind,
+            from: e.from, to: e.to, type: 'prompt',
+            ...(fromNode && toNode && toNode.y < fromNode.y ? { up: true } : {}),
+          };
+        });
       return { nodes: placed, edges: edgeFlow, comments };
     }
 
@@ -242,23 +286,30 @@
       const sessionId = isSession ? String(node.sessionId || '') : '';
       const summary = isSession && sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
       const missing = isSession && !summary;
+      const deleted = Boolean(!isSession && job && (node.deleted || job.deletedAt));
       return {
         isSession,
         job,
         sessionId,
         summary,
         missing,
-        hasActions: !isSession && Boolean(job) && job.status === 'waiting',
-        statusColor: isSession ? C.dim : wfJobStatusColor(job && job.status),
-        statusLabel: isSession
-          ? (missing ? (en ? 'MISSING' : '已不存在') : (en ? 'SESSION' : '会话'))
-          : wfJobStatusLabel(job && job.status, en),
+        deleted,
+        masked: deleted || missing,
+        hasActions: !isSession && Boolean(job) && job.status === 'waiting' && !deleted,
+        statusColor: deleted ? C.dim : (isSession ? C.dim : wfJobStatusColor(job && job.status)),
+        statusLabel: deleted
+          ? (en ? 'DELETED' : '已删除')
+          : (isSession
+            ? (missing ? (en ? 'MISSING' : '已不存在') : (en ? 'SESSION' : '会话'))
+            : wfJobStatusLabel(job && job.status, en)),
         title: isSession
           ? (wfSessionLabel(summary) || node.title || (sessionId ? sessionId.slice(-10) : ''))
           : (en ? 'Task ' : '任务 ') + wfJobSeq(job),
         relation: isSession ? '' : wfJobRelationLabel(job, opts.jobs, sessionsSnap, en),
-        prompt: isSession
-          ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
-          : wfJobPromptText(job, en),
+        prompt: deleted
+          ? (en ? 'This task was deleted.' : '该任务已删除。')
+          : (isSession
+            ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
+            : wfJobPromptText(job, en)),
       };
     }

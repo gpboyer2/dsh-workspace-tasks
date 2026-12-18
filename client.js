@@ -3079,12 +3079,21 @@ window.__ModuleLoader__.load({
             x2, y2,
           };
         }
+        if (typeOrEdge && typeof typeOrEdge === 'object' && typeOrEdge.up && to.y < from.y) {
+          const x1 = from.x + WORLD_PAD + outputSocketX(from, type, branch);
+          const y1 = from.y + WORLD_PAD;
+          const x2 = to.x + WORLD_PAD + NODE_W / 2;
+          const y2 = to.y + WORLD_PAD + nodeHeight(to);
+          const dy = Math.max(40, Math.abs(y2 - y1) * 0.5);
+          return { x1, y1, c1x: x1, c1y: y1 - dy, c2x: x2, c2y: y2 + dy, x2, y2 };
+        }
         const x1 = from.x + WORLD_PAD + outputSocketX(from, type, branch);
         const y1 = from.y + WORLD_PAD + nodeHeight(from);
         const x2 = to.x + WORLD_PAD + NODE_W / 2;
         const y2 = to.y + WORLD_PAD;
         const dy = Math.max(40, Math.abs(y2 - y1) * 0.5);
-        return { x1, y1, c1x: x1, c1y: y1 + dy, c2x: x2, c2y: y2 - dy, x2, y2 };
+        const up = y2 < y1;
+        return { x1, y1, c1x: x1, c1y: up ? (y1 - dy) : (y1 + dy), c2x: x2, c2y: y2 - dy, x2, y2 };
       }
       const x1 = from.x + WORLD_PAD + NODE_W;
       const y1 = from.y + WORLD_PAD + outputSocketY(from, type, branch);
@@ -3100,6 +3109,22 @@ window.__ModuleLoader__.load({
       }
       const c = edgeCurve(from, to, typeOrEdge, direction);
       return 'M ' + c.x1 + ' ' + c.y1 + ' C ' + c.c1x + ' ' + c.c1y + ', ' + c.c2x + ' ' + c.c2y + ', ' + c.x2 + ' ' + c.y2;
+    }
+
+    /** SVG polygon points for an arrowhead whose tip is `tip` and whose previous point is `prev`. */
+    function arrowHeadPoints(prev, tip, size) {
+      const sz = Number(size) || 7;
+      const ang = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+      const ax1 = tip.x - sz * Math.cos(ang - 0.5);
+      const ay1 = tip.y - sz * Math.sin(ang - 0.5);
+      const ax2 = tip.x - sz * Math.cos(ang + 0.5);
+      const ay2 = tip.y - sz * Math.sin(ang + 0.5);
+      return tip.x.toFixed(1) + ',' + tip.y.toFixed(1) + ' ' + ax1.toFixed(1) + ',' + ay1.toFixed(1) + ' ' + ax2.toFixed(1) + ',' + ay2.toFixed(1);
+    }
+
+    function flowArrowPoints(from, to, edge, direction) {
+      const curve = edgeCurve(from, to, edge, direction);
+      return arrowHeadPoints({ x: curve.c2x, y: curve.c2y }, { x: curve.x2, y: curve.y2 }, 8);
     }
 
     /** Shortest distance between a point and one link, sampled along the curve (or bypass rail for loops). */
@@ -3368,7 +3393,6 @@ window.__ModuleLoader__.load({
         return p ? { ...n, x: p.x, y: p.y } : { ...n };
       });
     }
-
 // ---- src/client/09-templates.js ----
     // === SECTION: templates — built-in starter templates ===
     /** Starter templates shipped with the plugin so new users can try one click away. */
@@ -4207,6 +4231,8 @@ window.__ModuleLoader__.load({
 
     const WF_JOBS_KEY = STORAGE_PREFIX + 'session-jobs';
 
+    const WF_JOB_TOMBSTONES_KEY = STORAGE_PREFIX + 'session-job-tombstones';
+
     const WF_JOB_IDLE_SETTLE_MS = 650;
 
     let wfPanelIntent = null;
@@ -4412,6 +4438,21 @@ window.__ModuleLoader__.load({
       return true;
     }
 
+    /** Whether an item with the given archive state belongs to the requested range. */
+    function wfArchiveFilterMatches(filter, archived) {
+      if (filter === 'active') return !archived;
+      if (filter === 'archived') return Boolean(archived);
+      return true;
+    }
+
+    /** Counts for the shared active / all / archived tabs. */
+    function wfArchiveCounts(items, isArchived) {
+      const list = Array.isArray(items) ? items : [];
+      let archived = 0;
+      for (const item of list) if (isArchived(item)) archived += 1;
+      return { active: list.length - archived, all: list.length, archived };
+    }
+
     /** Sessions of one workspace in the requested archive range, newest first. */
     function wfWorkspaceSessions(workspace, sessionsSnap, filter, archivedIds) {
       const archivedSet = new Set(Array.isArray(archivedIds) ? archivedIds : []);
@@ -4422,8 +4463,7 @@ window.__ModuleLoader__.load({
         const summary = byId[id];
         if (!wfIsUserFacingSession(summary)) continue;
         const isArchived = archivedSet.has(id);
-        if (filter === 'active' && isArchived) continue;
-        if (filter === 'archived' && !isArchived) continue;
+        if (!wfArchiveFilterMatches(filter, isArchived)) continue;
         out.push({ ...summary, id: summary.id || id, archived: isArchived });
       }
       out.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
@@ -4497,6 +4537,39 @@ window.__ModuleLoader__.load({
       return arr.some((j) => j && j.id !== id
         && (j.inheritJobId === id || j.afterJobId === id || j.afterTaskId === id)
         && (j.status === 'waiting' || j.status === 'launching'));
+    }
+
+    /** A task's archive state follows the session it runs in, or will queue in. */
+    function wfJobIsArchived(job, archivedIds) {
+      if (!job) return false;
+      const ids = archivedIds instanceof Set
+        ? archivedIds
+        : new Set(Array.isArray(archivedIds) ? archivedIds : []);
+      const sessionId = String(job.sessionId || job.inheritSessionId || '');
+      return Boolean(sessionId && ids.has(sessionId));
+    }
+
+    /** Tombstone snapshot: chain links and archive state only, never task content. */
+    function wfJobTombstoneOf(job, deletedAt) {
+      if (!job) return null;
+      return {
+        id: job.id,
+        seq: job.seq,
+        workspaceId: job.workspaceId,
+        workspaceTitle: job.workspaceTitle,
+        status: job.status,
+        lang: job.lang,
+        sessionMode: job.sessionMode,
+        relation: job.relation,
+        inheritSessionId: job.inheritSessionId,
+        inheritJobId: job.inheritJobId,
+        afterJobId: job.afterJobId,
+        afterTaskId: job.afterTaskId,
+        afterSessionId: job.afterSessionId,
+        afterSessionTitle: job.afterSessionTitle,
+        sessionId: job.sessionId,
+        deletedAt: Number(deletedAt) || 0,
+      };
     }
 
     function wfJobSeq(job) {
@@ -4936,19 +5009,22 @@ window.__ModuleLoader__.load({
 
     const WF_FLOW_BAND_GAP = 56;
 
-    /**
-     * Build the task flow: every stored task plus the tasks and sessions it
-     * waits for or queues into. Edges point from prerequisite to dependent.
-     */
-    function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap) {
-      const list = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
-      const byId = new Map(list.map((j) => [String(j.id), j]));
+    /** Build the task flow from live tasks and tombstones, dropping chains with no live task. */
+    function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap, tombstones) {
+      const live = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
+      const liveIds = new Set(live.map((j) => String(j.id)));
+      const dead = (Array.isArray(tombstones) ? tombstones : [])
+        .filter((j) => j && j.id && !liveIds.has(String(j.id)));
+      const byId = new Map();
+      for (const job of dead) byId.set(String(job.id), job);
+      for (const job of live) byId.set(String(job.id), job);
       const nodes = [];
       const nodeKeys = new Set();
       const edges = [];
       const edgeKeys = new Set();
       const addEdge = (from, to, kind) => {
-        const key = from + '>' + to + ':' + kind;
+        // One link pair means one line, even when wait and queue point at the same target.
+        const key = from + '>' + to;
         if (edgeKeys.has(key)) return;
         edgeKeys.add(key);
         edges.push({ from, to, kind });
@@ -4969,10 +5045,14 @@ window.__ModuleLoader__.load({
         return key;
       };
       const visitJob = (job) => {
-        const key = 'j:' + String(job.id);
+        const id = String(job.id);
+        const key = 'j:' + id;
         if (nodeKeys.has(key)) return key;
         nodeKeys.add(key);
-        nodes.push({ key, kind: 'job', id: String(job.id), job, workspaceId: String(job.workspaceId || '') });
+        nodes.push({
+          key, kind: 'job', id, job, workspaceId: String(job.workspaceId || ''),
+          deleted: !liveIds.has(id),
+        });
         const wait = wfJobWaitTarget(job);
         if (wait) {
           let from = '';
@@ -4997,14 +5077,43 @@ window.__ModuleLoader__.load({
         }
         return key;
       };
-      for (const job of list) visitJob(job);
-      return { nodes, edges };
+      for (const job of live) visitJob(job);
+      for (const job of dead) visitJob(job);
+      // Drop components that no longer contain a live task.
+      const near = new Map(nodes.map((n) => [n.key, []]));
+      for (const e of edges) {
+        if (!near.has(e.from) || !near.has(e.to)) continue;
+        near.get(e.from).push(e.to);
+        near.get(e.to).push(e.from);
+      }
+      const byKey = new Map(nodes.map((n) => [n.key, n]));
+      const visited = new Set();
+      const keep = new Set();
+      for (const node of nodes) {
+        if (visited.has(node.key)) continue;
+        const comp = [];
+        const queue = [node.key];
+        visited.add(node.key);
+        for (let qi = 0; qi < queue.length; qi += 1) {
+          const key = queue[qi];
+          comp.push(byKey.get(key));
+          for (const other of near.get(key)) {
+            if (visited.has(other)) continue;
+            visited.add(other);
+            queue.push(other);
+          }
+        }
+        if (comp.some((n) => n && n.kind === 'job' && !n.deleted)) {
+          for (const n of comp) if (n) keep.add(n.key);
+        }
+      }
+      return {
+        nodes: nodes.filter((n) => keep.has(n.key)),
+        edges: edges.filter((e) => keep.has(e.from) && keep.has(e.to)),
+      };
     }
 
-    /**
-     * Lay every task flow out on one canvas: workspaces are lanes, each connected
-     * chain/tree is a vertical band inside its lane, and branches sit side by side.
-     */
+    /** Lay the task flow out in lanes; each chain reads bottom-up, chains side by side. */
     function wfQueueFlowLayout(graph, options) {
       const opts = options && typeof options === 'object' ? options : {};
       const nodes = graph && Array.isArray(graph.nodes) ? graph.nodes : [];
@@ -5105,17 +5214,19 @@ window.__ModuleLoader__.load({
           ), 0);
           bands.push({ compId, compNodes, rows, widest, maxLevel, maxSeq });
         }
+        // Newest chain on the left; every chain starts at the same top level.
         bands.sort((a, b) => b.maxSeq - a.maxSeq || a.compId - b.compId);
         let bandX = 0;
         let maxBandHeight = 0;
         for (const band of bands) {
           const bandWidth = band.widest * NODE_W + (band.widest - 1) * WF_FLOW_NODE_GAP_X;
-          const bandBottom = WF_FLOW_LANE_TOP
-            + (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
-          maxBandHeight = Math.max(maxBandHeight, bandBottom);
+          const bandHeight = (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
+          maxBandHeight = Math.max(maxBandHeight, bandHeight);
           const levels = Array.from(band.rows.keys()).sort((a, b) => a - b);
           for (const lv of levels) {
             const row = band.rows.get(lv).slice().sort(nodeSort);
+            // The flow reads newest-first: the highest dependency level sits on top.
+            const rowY = WF_FLOW_LANE_TOP + (band.maxLevel - lv) * (NODE_H + WF_FLOW_LEVEL_GAP_Y);
             row.forEach((node, i) => {
               placed.push({
                 ...node,
@@ -5123,7 +5234,7 @@ window.__ModuleLoader__.load({
                 refId: node.id,
                 sessionId: node.kind === 'session' ? node.id : '',
                 x: cursorX + WF_FLOW_LANE_PAD + bandX + i * (NODE_W + WF_FLOW_NODE_GAP_X),
-                y: WF_FLOW_LANE_TOP + lv * (NODE_H + WF_FLOW_LEVEL_GAP_Y),
+                y: rowY,
                 w: NODE_W, h: NODE_H, level: lv,
               });
             });
@@ -5132,6 +5243,7 @@ window.__ModuleLoader__.load({
         }
         const laneNodes = Array.from(byComp.values()).flat();
         const laneWidth = WF_FLOW_LANE_PAD * 2 + Math.max(0, bandX - WF_FLOW_BAND_GAP);
+        const laneHeight = WF_FLOW_LANE_TOP + maxBandHeight + WF_FLOW_LANE_BOTTOM;
         let title = typeof opts.workspaceLabel === 'function' ? String(opts.workspaceLabel(wsId) || '') : '';
         if (!title) {
           const named = laneNodes.find((n) => n.kind === 'job' && n.job && n.job.workspaceTitle);
@@ -5139,18 +5251,23 @@ window.__ModuleLoader__.load({
         }
         comments.push({
           id: 'lane:' + (wsId || 'unknown'),
-          x: cursorX, y: 0, w: laneWidth,
-          h: maxBandHeight + WF_FLOW_LANE_BOTTOM,
+          x: cursorX, y: 0, w: laneWidth, h: laneHeight,
           title, body: '', color: 'gray', fontSize: 'sm', zoomScale: true,
         });
         cursorX += laneWidth + WF_FLOW_LANE_GAP_X;
       }
+      const placedByKey = new Map(placed.map((n) => [n.key, n]));
       const edgeFlow = edges
         .filter((e) => byKey.has(e.from) && byKey.has(e.to))
-        .map((e) => ({
-          id: 'flow:' + e.from + '>' + e.to + ':' + e.kind,
-          from: e.from, to: e.to, type: 'prompt',
-        }));
+        .map((e) => {
+          const fromNode = placedByKey.get(e.from);
+          const toNode = placedByKey.get(e.to);
+          return {
+            id: 'flow:' + e.from + '>' + e.to + ':' + e.kind,
+            from: e.from, to: e.to, type: 'prompt',
+            ...(fromNode && toNode && toNode.y < fromNode.y ? { up: true } : {}),
+          };
+        });
       return { nodes: placed, edges: edgeFlow, comments };
     }
 
@@ -5164,24 +5281,31 @@ window.__ModuleLoader__.load({
       const sessionId = isSession ? String(node.sessionId || '') : '';
       const summary = isSession && sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
       const missing = isSession && !summary;
+      const deleted = Boolean(!isSession && job && (node.deleted || job.deletedAt));
       return {
         isSession,
         job,
         sessionId,
         summary,
         missing,
-        hasActions: !isSession && Boolean(job) && job.status === 'waiting',
-        statusColor: isSession ? C.dim : wfJobStatusColor(job && job.status),
-        statusLabel: isSession
-          ? (missing ? (en ? 'MISSING' : '已不存在') : (en ? 'SESSION' : '会话'))
-          : wfJobStatusLabel(job && job.status, en),
+        deleted,
+        masked: deleted || missing,
+        hasActions: !isSession && Boolean(job) && job.status === 'waiting' && !deleted,
+        statusColor: deleted ? C.dim : (isSession ? C.dim : wfJobStatusColor(job && job.status)),
+        statusLabel: deleted
+          ? (en ? 'DELETED' : '已删除')
+          : (isSession
+            ? (missing ? (en ? 'MISSING' : '已不存在') : (en ? 'SESSION' : '会话'))
+            : wfJobStatusLabel(job && job.status, en)),
         title: isSession
           ? (wfSessionLabel(summary) || node.title || (sessionId ? sessionId.slice(-10) : ''))
           : (en ? 'Task ' : '任务 ') + wfJobSeq(job),
         relation: isSession ? '' : wfJobRelationLabel(job, opts.jobs, sessionsSnap, en),
-        prompt: isSession
-          ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
-          : wfJobPromptText(job, en),
+        prompt: deleted
+          ? (en ? 'This task was deleted.' : '该任务已删除。')
+          : (isSession
+            ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
+            : wfJobPromptText(job, en)),
       };
     }
 // ---- src/client/13-workspace-attachments.js ----
@@ -5443,12 +5567,12 @@ window.__ModuleLoader__.load({
     /** @file 会话任务的本地存储、依赖判定与调度器。 */
 
     // ---------- reactive job store + notice store ----------
-    function wfNormalizeJob(raw) {
+    function wfNormalizeJob(raw, options) {
       if (!raw || typeof raw !== 'object' || !raw.id) return null;
       const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
       const attachments = (Array.isArray(raw.attachments) ? raw.attachments : [])
         .map(wfNormalizeAttachmentMeta).filter(Boolean);
-      if (!prompt && !attachments.length) return null;
+      if (!prompt && !attachments.length && !(options && options.allowEmpty)) return null;
       const sessionMode = raw.sessionMode === 'inherit' ? 'inherit' : 'new';
       const relation = wfJobRelationValue(raw.relation, { legacyAfterJob: true });
       const status = ['waiting', 'launching', 'launched', 'done', 'failed', 'cancelled'].includes(raw.status) ? raw.status : 'failed';
@@ -5494,9 +5618,28 @@ window.__ModuleLoader__.load({
       } catch (_e) { return []; }
     }
 
+    /** Removed-task tombstones: kept only while their chain still has an active task. */
+    function wfReadJobTombstones() {
+      try {
+        const raw = window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return [];
+        return arr.map((item) => {
+          const job = wfNormalizeJob(item, { allowEmpty: true });
+          const deletedAt = Number(item && item.deletedAt) || 0;
+          return job && deletedAt ? { ...job, deletedAt } : null;
+        }).filter(Boolean);
+      } catch (_e) { return []; }
+    }
+
     let wfJobs = wfReadJobs();
 
+    let wfJobTombstones = wfReadJobTombstones();
+
     const wfJobSubs = new Set();
+
+    const wfJobTombstoneSubs = new Set();
 
     const wfNoticeSubs = new Set();
 
@@ -5511,6 +5654,28 @@ window.__ModuleLoader__.load({
     function wfEmitJobs() {
       wfPersistJobs();
       for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    function wfPersistJobTombstones() {
+      try { window.localStorage.setItem(WF_JOB_TOMBSTONES_KEY, JSON.stringify(wfJobTombstones)); } catch (_e) { /* storage unavailable */ }
+    }
+
+    function wfEmitJobTombstones() {
+      wfPersistJobTombstones();
+      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    /** Drop tombstones whose whole chain no longer contains a live task. */
+    function wfPruneJobTombstones() {
+      if (!wfJobTombstones.length) return 0;
+      const flow = wfQueueFlowGraph(wfJobs, { byId: {} }, { items: [], archivedSessionIds: [] }, wfJobTombstones);
+      const keep = new Set(flow.nodes.filter((n) => n.deleted).map((n) => n.id));
+      const next = wfJobTombstones.filter((t) => keep.has(t.id));
+      const dropped = wfJobTombstones.length - next.length;
+      if (!dropped) return 0;
+      wfJobTombstones = next;
+      wfPersistJobTombstones();
+      return dropped;
     }
 
     function wfNotify(text) {
@@ -5603,6 +5768,7 @@ window.__ModuleLoader__.load({
         if (keep.size < MAX_FINISHED || referenced.has(j.id)) keep.add(j.id);
       }
       wfJobs = wfJobs.filter((j) => isActive(j) || keep.has(j.id));
+      if (wfPruneJobTombstones()) wfEmitJobTombstones();
     }
 
     // ---------- scheduler: session jobs, dependencies, cross-tab safety ----------
@@ -5933,7 +6099,13 @@ window.__ModuleLoader__.load({
       }
       try {
         window.addEventListener('storage', (ev) => {
-          if (!ev || ev.key !== WF_JOBS_KEY) return;
+          if (!ev) return;
+          if (ev.key === WF_JOB_TOMBSTONES_KEY) {
+            wfJobTombstones = wfReadJobTombstones();
+            for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+            return;
+          }
+          if (ev.key !== WF_JOBS_KEY) return;
           wfJobs = wfReadJobs();
           for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
           try { wfSyncJobWatches(); } catch (_e) { /* optional */ }
@@ -6124,6 +6296,22 @@ window.__ModuleLoader__.load({
       });
     }
 
+    /** Release removed tasks' resources and remember them as tombstones until their chain is gone. */
+    function wfRetireJobs(removed) {
+      if (!removed.length) return;
+      const ids = new Set(removed.map((job) => job.id));
+      for (const job of removed) {
+        wfCleanupJobAttachments(job);
+        wfReleaseJobWatch(job.id);
+        wfJobRunIdleSince.delete(job.id);
+      }
+      const deletedAt = Date.now();
+      wfJobTombstones = [
+        ...wfJobTombstones.filter((t) => t && !ids.has(t.id)),
+        ...removed.map((job) => wfJobTombstoneOf(job, deletedAt)),
+      ];
+    }
+
     function wfRemoveJob(id) {
       const job = wfFindJob(id);
       if (!job) return;
@@ -6132,11 +6320,11 @@ window.__ModuleLoader__.load({
         wfNotify(job.lang === 'en' ? 'Another active task still depends on this one.' : '还有任务依赖它，不能移除。');
         return;
       }
-      wfCleanupJobAttachments(job);
-      wfReleaseJobWatch(id);
-      wfJobRunIdleSince.delete(id);
+      wfRetireJobs([job]);
       wfJobs = wfJobs.filter((j) => j && j.id !== id);
+      wfPruneJobTombstones();
       wfEmitJobs();
+      wfEmitJobTombstones();
     }
 
     function wfClearFinishedJobs(workspaceId) {
@@ -6148,14 +6336,10 @@ window.__ModuleLoader__.load({
         drop.add(j.id);
       }
       if (!drop.size) return 0;
-      for (const j of wfJobs) {
-        if (j && drop.has(j.id)) {
-          wfCleanupJobAttachments(j);
-          wfReleaseJobWatch(j.id);
-          wfJobRunIdleSince.delete(j.id);
-        }
-      }
+      wfRetireJobs(wfJobs.filter((j) => j && drop.has(j.id)));
       wfJobs = wfJobs.filter((j) => !drop.has(j.id));
+      wfPruneJobTombstones();
+      wfEmitJobTombstones();
       wfEmitJobs();
       return drop.size;
     }
@@ -6625,6 +6809,17 @@ window.__ModuleLoader__.load({
         return () => { wfJobSubs.delete(sync); };
       }, []);
       return jobs;
+    }
+
+    function useWfJobTombstones() {
+      const [tombstones, setTombstones] = useState(() => wfJobTombstones.slice());
+      useEffect(() => {
+        const sync = () => setTombstones(wfJobTombstones.slice());
+        wfJobTombstoneSubs.add(sync);
+        sync();
+        return () => { wfJobTombstoneSubs.delete(sync); };
+      }, []);
+      return tombstones;
     }
 
     function useWfNotice() {
@@ -10551,19 +10746,13 @@ window.__ModuleLoader__.load({
         const useGlow = fxLevel === 'vivid' && !dimmed;
         const showDashFlow = isFlowing && fxLevel !== 'minimal';
         const showBead = isFlowing && fxLevel === 'vivid';
-        // Arrowhead on loop entry point so the retry direction is unmistakable
-        let loopArrow = null;
-        if (loopArc && loopArc.points.length >= 2) {
-          const endPt = loopArc.points[loopArc.points.length - 1];
-          const prevPt = loopArc.points[loopArc.points.length - 2];
-          const ang = Math.atan2(endPt.y - prevPt.y, endPt.x - prevPt.x);
-          const sz = 7;
-          const ax1 = endPt.x - sz * Math.cos(ang - 0.5);
-          const ay1 = endPt.y - sz * Math.sin(ang - 0.5);
-          const ax2 = endPt.x - sz * Math.cos(ang + 0.5);
-          const ay2 = endPt.y - sz * Math.sin(ang + 0.5);
-          loopArrow = endPt.x.toFixed(1) + ',' + endPt.y.toFixed(1) + ' ' + ax1.toFixed(1) + ',' + ay1.toFixed(1) + ' ' + ax2.toFixed(1) + ',' + ay2.toFixed(1);
-        }
+        // Loop and read-only flow arrows share one tip calculation.
+        const loopArrow = loopArc && loopArc.points.length >= 2
+          ? arrowHeadPoints(loopArc.points[loopArc.points.length - 2], loopArc.points[loopArc.points.length - 1], 7)
+          : null;
+        const flowArrow = Boolean(flowView) && flowView.arrows !== false && !isLoop
+          ? flowArrowPoints(from, to, edge, direction)
+          : null;
 
         return h('g', { key: edge.id, style: { pointerEvents: 'none' } },
           // Vector halo layers instead of an SVG objectBoundingBox <filter>, which
@@ -10594,6 +10783,12 @@ window.__ModuleLoader__.load({
           }),
           loopArrow && h('polygon', {
             points: loopArrow,
+            fill: strokeColor,
+            fillOpacity: baseOpacity,
+          }),
+          flowArrow && h('polygon', {
+            points: flowArrow,
+            className: 'dsh-wc-flow-arrow',
             fill: strokeColor,
             fillOpacity: baseOpacity,
           }),
@@ -13293,6 +13488,21 @@ window.__ModuleLoader__.load({
       ));
     }
 
+    /** Shared three-way archive filter used by the workspace list and the task flow. */
+    function WfArchiveTabs({ filter, onChange, lang, counts, noun }) {
+      const en = lang === 'en';
+      const items = [
+        ['active', en ? 'Active' : '未归档', counts && counts.active],
+        ['all', en ? (noun ? 'All ' + noun : 'All') : ('全部' + (noun || '')), counts && counts.all],
+        ['archived', en ? 'Archived' : '已归档', counts && counts.archived],
+      ];
+      return h('div', { style: WF_UI.seg },
+        items.map(([key, label, count]) => h('button', {
+          key, type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
+          onClick: () => onChange(key),
+        }, label + (count !== undefined ? ' ' + count : ''))));
+    }
+
     function WfWorkspaceSessions({ workspaceId, lang, onBack, onOpenSessionBoard, onOpenSessionCanvas, onOpenBoard, onOpenWaitingJob, onChainJob }) {
       const en = lang === 'en';
       const wsSnap = useWfWorkspaces();
@@ -13309,20 +13519,13 @@ window.__ModuleLoader__.load({
         );
       }
       const allSessions = wfWorkspaceSessions(workspace, sessionsSnap, 'all', wsSnap.archivedSessionIds);
-      const activeCount = allSessions.filter((s) => !s.archived).length;
-      const archivedCount = allSessions.filter((s) => s.archived).length;
-      const sessions = filter === 'active'
-        ? allSessions.filter((s) => !s.archived)
-        : (filter === 'archived' ? allSessions.filter((s) => s.archived) : allSessions);
+      const sessionCounts = wfArchiveCounts(allSessions, (s) => s.archived);
+      const sessions = allSessions.filter((s) => wfArchiveFilterMatches(filter, s.archived));
       const wsJobs = jobs.filter((j) => j && j.workspaceId === workspaceId);
       const activeJobs = wsJobs.filter((j) => j.status === 'waiting' || j.status === 'launching').length;
       const waitingJobs = filter === 'archived'
         ? []
         : wfSortJobsNewestFirst(wsJobs.filter((j) => j && j.status === 'waiting'));
-      const seg = (key, label, count) => h('button', {
-        type: 'button', style: filter === key ? WF_UI.segBtnOn : WF_UI.segBtn,
-        onClick: () => setFilter(key),
-      }, label + (count !== undefined ? ' ' + count : ''));
       return h('div', { style: WF_UI.page },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' } },
           h('button', { type: 'button', style: WF_UI.smallBtn, onClick: onBack }, en ? '← Workspaces' : '← 工作区'),
@@ -13342,11 +13545,11 @@ window.__ModuleLoader__.load({
           ),
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' } },
-          h('div', { style: WF_UI.seg },
-            seg('active', en ? 'Active' : '未归档', activeCount),
-            seg('all', en ? 'All' : '全部会话', allSessions.length),
-            seg('archived', en ? 'Archived' : '已归档', archivedCount),
-          ),
+          h(WfArchiveTabs, {
+            filter, onChange: setFilter, lang,
+            counts: sessionCounts,
+            noun: en ? '' : '会话',
+          }),
           h('span', { style: { fontSize: '10px', color: C.dim } }, en ? 'archived hidden by default' : '默认隐藏已归档'),
         ),
         waitingJobs.length ? h('div', { style: { marginTop: '9px' } },
@@ -13835,7 +14038,7 @@ window.__ModuleLoader__.load({
     /** One task/session node drawn inside the shared workflow canvas. */
     function WfQueueCanvasNode({ node, lang, jobs, sessionsSnap, workspaceLabel, onOpenJob, onOpenSession, onChainJob }) {
       const view = wfQueueNodeView(node, { lang, jobs, sessionsSnap });
-      const { isSession, job, sessionId, missing, statusColor, hasActions, title, statusLabel, relation, prompt } = view;
+      const { isSession, job, sessionId, missing, masked, deleted, statusColor, hasActions, title, statusLabel, relation, prompt } = view;
       const stop = (ev) => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); };
       const open = () => {
         if (isSession) onOpenSession(node);
@@ -13846,14 +14049,14 @@ window.__ModuleLoader__.load({
         style: {
           ...S.node,
           left: node.x + WORLD_PAD, top: node.y + WORLD_PAD,
-          cursor: 'pointer', userSelect: 'none',
-          border: missing ? '1px dashed ' + C.dim : '1px solid ' + C.border,
-          opacity: missing ? 0.78 : 1,
+          cursor: deleted ? 'default' : 'pointer', userSelect: 'none',
+          border: masked ? '1px dashed ' + C.dim : '1px solid ' + C.border,
+          opacity: masked ? 0.78 : 1,
         },
         onMouseDown: stop,
-        onClick: (ev) => { stop(ev); open(); },
-        onMouseEnter: (e) => { e.currentTarget.style.borderColor = C.accent; },
-        onMouseLeave: (e) => { e.currentTarget.style.borderColor = missing ? C.dim : C.border; },
+        onClick: (ev) => { stop(ev); if (!deleted) open(); },
+        onMouseEnter: (e) => { if (!deleted) e.currentTarget.style.borderColor = C.accent; },
+        onMouseLeave: (e) => { e.currentTarget.style.borderColor = masked ? C.dim : C.border; },
       },
         h('div', { style: S.nodeChromeClip },
           h('div', { style: { ...S.topBar, background: statusColor } }),
@@ -13868,7 +14071,7 @@ window.__ModuleLoader__.load({
           },
         },
           h('span', {
-            className: isSession ? undefined : wfJobStatusClassName(job.status),
+            className: isSession || deleted ? undefined : wfJobStatusClassName(job.status),
             style: { fontSize: '10px', fontWeight: 600, color: statusColor, whiteSpace: 'nowrap' },
           }, statusLabel),
           workspaceLabel
@@ -13906,6 +14109,17 @@ window.__ModuleLoader__.load({
             onClick: stop,
           }, h(WfJobChainActions, { job, lang, onChain: onChainJob, stopPropagation: true }))
           : null,
+        masked
+          ? h('div', {
+            className: 'dsh-wc-flow-mask',
+            style: {
+              position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none', borderRadius: '10px',
+              background: deleted
+                ? 'repeating-linear-gradient(135deg, rgba(128,128,128,0.10) 0 6px, rgba(128,128,128,0.26) 6px 12px)'
+                : 'repeating-linear-gradient(135deg, rgba(128,128,128,0.05) 0 6px, rgba(128,128,128,0.15) 6px 12px)',
+            },
+          })
+          : null,
       );
     }
 
@@ -13914,14 +14128,22 @@ window.__ModuleLoader__.load({
       const en = useWfPanelLang() === 'en';
       useEffect(() => { ensureStyles(); }, []);
       const jobs = useWfJobs();
+      const tombstones = useWfJobTombstones();
       const sessionsSnap = useWfSessionsList();
       const wsSnap = useWfWorkspaces();
+      const [filter, setFilter] = useState('active');
       const queued = wfQueuedJobs(jobs);
+      const archivedIds = new Set(Array.isArray(wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
+      const jobCounts = wfArchiveCounts(jobs, (job) => wfJobIsArchived(job, archivedIds));
+      const matchFilter = (job) => wfArchiveFilterMatches(filter, wfJobIsArchived(job, archivedIds));
       const workspaceLabel = (id) => {
         const ws = wfFindWorkspaceById(wsSnap, id);
         return ws ? wfWorkspaceLabel(ws) : '';
       };
-      const flow = wfQueueFlowLayout(wfQueueFlowGraph(wfSortJobsNewestFirst(jobs), sessionsSnap, wsSnap), {
+      const flow = wfQueueFlowLayout(wfQueueFlowGraph(
+        wfSortJobsNewestFirst(jobs.filter(matchFilter)),
+        sessionsSnap, wsSnap, tombstones.filter(matchFilter),
+      ), {
         workspaceOrder: (wsSnap.items || []).map((w) => w && w.workspaceId),
         workspaceLabel,
         unknownLabel: en ? 'Unassigned' : '未归属',
@@ -13956,7 +14178,7 @@ window.__ModuleLoader__.load({
         wfOpenSessionWithView(sessionId, 'board', ws ? ws.workspaceId : '');
       };
       const flowView = flow.nodes.length ? {
-        nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version,
+        nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version, arrows: true,
         renderNode: (node) => h(WfQueueCanvasNode, {
           key: node.key, node, lang: en ? 'en' : 'zh', jobs, sessionsSnap,
           workspaceLabel: workspaceLabel(node.workspaceId),
@@ -13980,10 +14202,18 @@ window.__ModuleLoader__.load({
             (en ? queued.length + ' queued · ' : '排队中 ' + queued.length + ' · ')
             + (en ? jobs.length + ' total' : '共 ' + jobs.length + ' 个任务')),
         ),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px', marginBottom: '8px' } },
+          h(WfArchiveTabs, {
+            filter, onChange: setFilter, lang: en ? 'en' : 'zh',
+            counts: jobCounts,
+            noun: en ? 'tasks' : '任务',
+          }),
+          h('span', { style: { fontSize: '10px', color: C.dim } }, en ? 'archived hidden by default' : '默认隐藏已归档'),
+        ),
         h('div', { style: { ...WF_UI.hint, marginTop: 0, marginBottom: '14px' } },
           en
-            ? 'All session tasks and their waits are shown. Each workspace is a lane; each connected chain or tree is its own vertical band, with branches side by side. Pan sideways for other workspaces. Click a task to locate its board, or a session to open it; waiting task nodes carry their actions.'
-            : '展示全部会话任务及其等待关系。每个工作区一列；每一组连通的链路/分叉是一条独立的竖向流程，分叉并排。横向平移可看到其他工作区。点任务定位到对应任务板，点会话进入该会话；等待中的任务节点还带有操作按钮。'),
+            ? 'Inside each chain, newer tasks sit above older ones, and arrows point from a prerequisite to the task that follows it. Each workspace is a lane; independent chains sit side by side at the same level, with branches side by side inside a chain. Pan sideways for other workspaces. Click a task to locate its board, or a session to open it; waiting task nodes carry their actions.'
+            : '同一条链内，最新的任务在最上、越早的越靠下；箭头从前置任务指向后续任务。每个工作区一列，同一工作区的多条独立流程并排在同一等级，链内分叉也并排。横向平移可看到其他工作区。点任务定位到对应任务板，点会话进入该会话；等待中的任务节点还带有操作按钮。'),
         flowView
           ? h('div', {
             style: {
@@ -13992,7 +14222,10 @@ window.__ModuleLoader__.load({
               background: C.base,
             },
           }, h(CanvasBoundary, null, h(WorkflowCanvas, { sessionId: '', flowView })))
-          : h('div', { style: WF_UI.empty }, en ? 'No session tasks yet.' : '还没有会话任务。'),
+          : h('div', { style: WF_UI.empty },
+            en
+              ? (filter === 'archived' ? 'No archived tasks.' : 'No session tasks yet.')
+              : (filter === 'archived' ? '没有已归档任务。' : '还没有会话任务。')),
       );
     }
 // ---- src/client/22-workspace-composer.js ----
@@ -14984,7 +15217,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });

@@ -432,12 +432,21 @@
             x2, y2,
           };
         }
+        if (typeOrEdge && typeof typeOrEdge === 'object' && typeOrEdge.up && to.y < from.y) {
+          const x1 = from.x + WORLD_PAD + outputSocketX(from, type, branch);
+          const y1 = from.y + WORLD_PAD;
+          const x2 = to.x + WORLD_PAD + NODE_W / 2;
+          const y2 = to.y + WORLD_PAD + nodeHeight(to);
+          const dy = Math.max(40, Math.abs(y2 - y1) * 0.5);
+          return { x1, y1, c1x: x1, c1y: y1 - dy, c2x: x2, c2y: y2 + dy, x2, y2 };
+        }
         const x1 = from.x + WORLD_PAD + outputSocketX(from, type, branch);
         const y1 = from.y + WORLD_PAD + nodeHeight(from);
         const x2 = to.x + WORLD_PAD + NODE_W / 2;
         const y2 = to.y + WORLD_PAD;
         const dy = Math.max(40, Math.abs(y2 - y1) * 0.5);
-        return { x1, y1, c1x: x1, c1y: y1 + dy, c2x: x2, c2y: y2 - dy, x2, y2 };
+        const up = y2 < y1;
+        return { x1, y1, c1x: x1, c1y: up ? (y1 - dy) : (y1 + dy), c2x: x2, c2y: y2 - dy, x2, y2 };
       }
       const x1 = from.x + WORLD_PAD + NODE_W;
       const y1 = from.y + WORLD_PAD + outputSocketY(from, type, branch);
@@ -453,6 +462,22 @@
       }
       const c = edgeCurve(from, to, typeOrEdge, direction);
       return 'M ' + c.x1 + ' ' + c.y1 + ' C ' + c.c1x + ' ' + c.c1y + ', ' + c.c2x + ' ' + c.c2y + ', ' + c.x2 + ' ' + c.y2;
+    }
+
+    /** SVG polygon points for an arrowhead whose tip is `tip` and whose previous point is `prev`. */
+    function arrowHeadPoints(prev, tip, size) {
+      const sz = Number(size) || 7;
+      const ang = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+      const ax1 = tip.x - sz * Math.cos(ang - 0.5);
+      const ay1 = tip.y - sz * Math.sin(ang - 0.5);
+      const ax2 = tip.x - sz * Math.cos(ang + 0.5);
+      const ay2 = tip.y - sz * Math.sin(ang + 0.5);
+      return tip.x.toFixed(1) + ',' + tip.y.toFixed(1) + ' ' + ax1.toFixed(1) + ',' + ay1.toFixed(1) + ' ' + ax2.toFixed(1) + ',' + ay2.toFixed(1);
+    }
+
+    function flowArrowPoints(from, to, edge, direction) {
+      const curve = edgeCurve(from, to, edge, direction);
+      return arrowHeadPoints({ x: curve.c2x, y: curve.c2y }, { x: curve.x2, y: curve.y2 }, 8);
     }
 
     /** Shortest distance between a point and one link, sampled along the curve (or bypass rail for loops). */
@@ -721,4 +746,3 @@
         return p ? { ...n, x: p.x, y: p.y } : { ...n };
       });
     }
-

@@ -3084,12 +3084,13 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
   assert.ok(flow.comments[1].x > flow.comments[0].x, 'lanes sit side by side');
   assert.equal(flow.edges.length, graph.edges.length);
   assert.ok(flow.edges.every((e) => e.from && e.to && e.type === 'prompt' && e.id));
+  assert.ok(flow.edges.some((e) => e.up), 'upward links use the short upward route');
   const flowNodeIds = new Set(flow.nodes.map((n) => n.id));
   assert.ok(flow.edges.every((e) => flowNodeIds.has(e.from) && flowNodeIds.has(e.to)), 'canvas edge endpoints match canvas node ids');
   assert.ok(flow.edges.every((e) => e.from.startsWith('j:') || e.from.startsWith('s:')));
   const byKey = new Map(flow.nodes.map((n) => [n.key, n]));
-  assert.ok(byKey.get('j:j14').y > byKey.get('j:j7').y, 'dependent sits below its prerequisite');
-  assert.ok(byKey.get('j:j15').y > byKey.get('j:j14').y);
+  assert.ok(byKey.get('j:j14').y < byKey.get('j:j7').y, 'dependent sits above its prerequisite');
+  assert.ok(byKey.get('j:j15').y < byKey.get('j:j14').y);
   assert.equal(byKey.get('j:j14').x, byKey.get('j:j7').x, 'a linear chain stays in its lane column');
   assert.equal(byKey.get('j:j15').x, byKey.get('j:j14').x, 'the same chain stays one vertical band');
   assert.ok(byKey.get('j:j21').x > byKey.get('j:j7').x, 'the second workspace is to the right');
@@ -3110,9 +3111,21 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
       assert.equal(overlap, false, 'nodes never overlap');
     }
   }
+  const canvasTree = client.WorkflowCanvas({
+    sessionId: '',
+    flowView: { nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version: 'flow-arrow-test' },
+  });
+  const flat = (t) => (Array.isArray(t) ? t.flatMap(flat) : (t && typeof t === 'object' ? [t, ...flat(t.children)] : []));
+  const arrows = flat(canvasTree).filter((e) => e.props && e.props.className === 'dsh-wc-flow-arrow');
+  assert.equal(arrows.length, flow.edges.length, 'every flow edge carries a direction arrow');
+  const fromNode = { x: 0, y: 100 + client.nodeHeight({}) + 64 };
+  const toNode = { x: 0, y: 100 };
+  const upCurve = client.edgeCurve(fromNode, toNode, { type: 'prompt', up: true }, 'tb');
+  assert.ok(upCurve.y2 < upCurve.y1, 'an upward edge runs from the lower card top to the upper card bottom');
+  assert.ok(upCurve.c1y < upCurve.y1 && upCurve.c2y > upCurve.y2, 'the upward arrow bends toward adjacent card edges');
 });
 
-test('one workspace shows every branch and independent task chain as its own vertical band', () => {
+test('one workspace keeps independent chains side by side at the same level', () => {
   const jobs = [
     { id: 'a', seq: 1, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
     { id: 'b', seq: 2, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a' },
@@ -3138,12 +3151,26 @@ test('one workspace shows every branch and independent task chain as its own ver
   const d1 = byKey.get('j:d1');
   assert.equal(b.y, b2.y, 'the two branches sit side by side at the same level');
   assert.notEqual(b.x, b2.x);
-  assert.ok(b.y > a.y);
-  assert.ok(d1.y > d.y);
-  assert.equal(d.y, a.y, 'an independent chain starts at the top of its own band');
-  assert.equal(d1.y, b.y, 'the independent chain aligns its own levels independently');
+  assert.ok(b.y < a.y, 'a dependent branch sits above its prerequisite');
+  assert.ok(d1.y < d.y, 'the newest dependent sits at the top of its chain');
+  assert.equal(d.y, a.y, 'independent chains align at the same level');
+  assert.equal(d1.y, b.y, 'independent chains align their own levels');
+  assert.ok(flow.edges.every((e) => e.up), 'vertical chain links use the short upward route');
   assert.ok(d.x + d.w <= Math.min(a.x, b.x, b2.x) || d.x >= Math.max(a.x, b.x, b2.x),
-    'the independent chain occupies its own horizontal band');
+    'independent chains sit side by side');
+});
+
+test('waiting and queueing on the same target still draw one link', () => {
+  const jobs = [
+    { id: 'a', seq: 1, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
+    {
+      id: 'b', seq: 2, workspaceId: 'w1', status: 'waiting', sessionMode: 'inherit',
+      relation: 'afterTask', afterTaskId: 'a', inheritJobId: 'a',
+    },
+  ];
+  const graph = client.wfQueueFlowGraph(jobs, { byId: {} }, { items: [] });
+  assert.equal(graph.edges.length, 1);
+  assert.equal(graph.edges[0].kind, 'wait');
 });
 
 test('shared task helpers resolve workspace, anchor session and queue node presentation', () => {
@@ -3236,6 +3263,89 @@ test('the queued panel mounts the shared workflow canvas instead of a separate f
   assert.equal(seen[1].seed.inheritTarget, 'job:j14');
   off();
   c.wfConsumePanelIntent('s-gone');
+});
+
+test('removed tasks keep a mask while the chain is alive and vanish with the whole chain', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'a', seq: 1, workspaceId: 'w1', prompt: 'A', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 'sA' },
+    { id: 'b', seq: 2, workspaceId: 'w1', prompt: 'B', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a', status: 'done', sessionId: 'sB' },
+    { id: 'c', seq: 3, workspaceId: 'w1', prompt: 'secret prompt C', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'b', status: 'done', sessionId: 'sC' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const liveJobs = () => JSON.parse(store.get(key));
+  c.wfRemoveJob('c');
+  let tombstones = c.wfReadJobTombstones();
+  assert.deepEqual(tombstones.map((t) => t.id), ['c']);
+  assert.ok(tombstones[0].deletedAt > 0);
+  assert.equal(JSON.stringify(tombstones).includes('secret prompt C'), false, 'a tombstone keeps no task content');
+  assert.equal([...store.values()].join('').includes('secret prompt C'), false, 'deleted content is not left in storage');
+  let graph = c.wfQueueFlowGraph(liveJobs(), { byId: {} }, { items: [] }, tombstones);
+  assert.ok(graph.nodes.some((n) => n.key === 'j:c' && n.deleted), 'a removed task stays as a mask');
+  assert.ok(graph.edges.some((e) => e.from === 'j:b' && e.to === 'j:c'), 'its chain link is still drawn');
+  const view = c.wfQueueNodeView(graph.nodes.find((n) => n.key === 'j:c'), { lang: 'zh', jobs: liveJobs() });
+  assert.equal(view.deleted, true);
+  assert.equal(view.masked, true);
+  assert.equal(view.statusLabel, '已删除');
+  assert.equal(view.prompt, '该任务已删除。');
+  assert.equal(view.title, '任务 #3');
+  assert.equal(view.hasActions, false);
+  c.wfRemoveJob('b');
+  tombstones = c.wfReadJobTombstones();
+  assert.deepEqual(tombstones.map((t) => t.id).sort(), ['b', 'c'], 'the still-live chain keeps both masks');
+  graph = c.wfQueueFlowGraph(liveJobs(), { byId: {} }, { items: [] }, tombstones);
+  assert.ok(graph.edges.some((e) => e.from === 'j:a' && e.to === 'j:b'));
+  assert.ok(graph.edges.some((e) => e.from === 'j:b' && e.to === 'j:c'));
+  c.wfRemoveJob('a');
+  assert.equal(c.wfReadJobTombstones().length, 0, 'a fully removed chain leaves no masks behind');
+  graph = c.wfQueueFlowGraph(liveJobs(), { byId: {} }, { items: [] }, c.wfReadJobTombstones());
+  assert.equal(graph.nodes.length, 0);
+  assert.equal(graph.edges.length, 0);
+});
+
+test('trimming finished history drops tombstones whose chain has no live task', () => {
+  const jobsKey = 'dsh-workflow-canvas:v1:session-jobs';
+  const tombstoneKey = 'dsh-workflow-canvas:v1:session-job-tombstones';
+  const finished = [];
+  for (let i = 1; i <= 81; i += 1) {
+    finished.push({
+      id: 'f' + i, seq: i, workspaceId: 'w1', prompt: 'task ' + i,
+      sessionMode: 'new', relation: 'now', status: 'done', sessionId: 's' + i,
+    });
+  }
+  const store = new Map([
+    [jobsKey, JSON.stringify(finished)],
+    [tombstoneKey, JSON.stringify([{
+      id: 't1', seq: 82, workspaceId: 'w1', lang: 'zh', status: 'done',
+      sessionMode: 'new', relation: 'afterTask', afterTaskId: 'f1', deletedAt: 1,
+    }])],
+  ]);
+  const c = loadClientTestExports(store);
+  c.wfTrimJobs();
+  assert.equal(c.wfReadJobTombstones().length, 0, 'the orphaned tombstone is dropped with its last live link');
+  assert.equal(JSON.parse(store.get(tombstoneKey)).length, 0, 'the dropped tombstone is removed from storage');
+});
+
+test('task archive filtering follows the task session', () => {
+  assert.equal(client.wfJobIsArchived({ sessionId: 's1' }, ['s1']), true);
+  assert.equal(client.wfJobIsArchived({ sessionId: 's2' }, ['s1']), false);
+  assert.equal(client.wfJobIsArchived({ inheritSessionId: 's1' }, new Set(['s1'])), true);
+  assert.equal(client.wfJobIsArchived({ sessionId: '' }, ['s1']), false);
+});
+
+test('session lists and task flow share one archive filter and count model', () => {
+  for (const [filter, archived, expected] of [
+    ['active', false, true], ['active', true, false],
+    ['archived', false, false], ['archived', true, true],
+    ['all', false, true], ['all', true, true],
+  ]) {
+    assert.equal(client.wfArchiveFilterMatches(filter, archived), expected);
+  }
+  const counts = client.wfArchiveCounts(
+    [{ archived: false }, { archived: true }, { archived: false }],
+    (item) => item.archived,
+  );
+  assert.deepEqual({ ...counts }, { active: 2, all: 3, archived: 1 });
 });
 
 test('inherited serial labels show both wait target and destination', () => {

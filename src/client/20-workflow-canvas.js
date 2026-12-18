@@ -3885,19 +3885,13 @@
         const useGlow = fxLevel === 'vivid' && !dimmed;
         const showDashFlow = isFlowing && fxLevel !== 'minimal';
         const showBead = isFlowing && fxLevel === 'vivid';
-        // Arrowhead on loop entry point so the retry direction is unmistakable
-        let loopArrow = null;
-        if (loopArc && loopArc.points.length >= 2) {
-          const endPt = loopArc.points[loopArc.points.length - 1];
-          const prevPt = loopArc.points[loopArc.points.length - 2];
-          const ang = Math.atan2(endPt.y - prevPt.y, endPt.x - prevPt.x);
-          const sz = 7;
-          const ax1 = endPt.x - sz * Math.cos(ang - 0.5);
-          const ay1 = endPt.y - sz * Math.sin(ang - 0.5);
-          const ax2 = endPt.x - sz * Math.cos(ang + 0.5);
-          const ay2 = endPt.y - sz * Math.sin(ang + 0.5);
-          loopArrow = endPt.x.toFixed(1) + ',' + endPt.y.toFixed(1) + ' ' + ax1.toFixed(1) + ',' + ay1.toFixed(1) + ' ' + ax2.toFixed(1) + ',' + ay2.toFixed(1);
-        }
+        // Loop and read-only flow arrows share one tip calculation.
+        const loopArrow = loopArc && loopArc.points.length >= 2
+          ? arrowHeadPoints(loopArc.points[loopArc.points.length - 2], loopArc.points[loopArc.points.length - 1], 7)
+          : null;
+        const flowArrow = Boolean(flowView) && flowView.arrows !== false && !isLoop
+          ? flowArrowPoints(from, to, edge, direction)
+          : null;
 
         return h('g', { key: edge.id, style: { pointerEvents: 'none' } },
           // Vector halo layers instead of an SVG objectBoundingBox <filter>, which
@@ -3928,6 +3922,12 @@
           }),
           loopArrow && h('polygon', {
             points: loopArrow,
+            fill: strokeColor,
+            fillOpacity: baseOpacity,
+          }),
+          flowArrow && h('polygon', {
+            points: flowArrow,
+            className: 'dsh-wc-flow-arrow',
             fill: strokeColor,
             fillOpacity: baseOpacity,
           }),
