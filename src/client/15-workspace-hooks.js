@@ -1,11 +1,22 @@
     /** @file 工作区面板的数据订阅 hooks 与会话导航。 */
 
     // ---------- navigation intent survives the session-switch remount ----------
-    function wfSetPanelIntent(sessionId, view, workspaceId) {
-      if (!sessionId || (view !== 'board' && view !== 'canvas')) return;
+    /** Build the stored and broadcast shape of one panel intent. */
+    function wfPanelIntentRecord(sessionId, view, workspaceId, extra) {
       const rec = { sessionId: String(sessionId), view, workspaceId: workspaceId || '', at: Date.now() };
+      if (extra && typeof extra === 'object') {
+        if (extra.editJobId) rec.editJobId = String(extra.editJobId);
+        if (extra.seed && typeof extra.seed === 'object') rec.seed = extra.seed;
+      }
+      return rec;
+    }
+
+    function wfSetPanelIntent(sessionId, view, workspaceId, extra) {
+      if (!sessionId || (view !== 'board' && view !== 'canvas')) return null;
+      const rec = wfPanelIntentRecord(sessionId, view, workspaceId, extra);
       wfPanelIntent = rec;
       try { window.sessionStorage.setItem(WF_PANEL_INTENT_KEY, JSON.stringify(rec)); } catch (_e) { /* ignore */ }
+      return rec;
     }
 
     function wfConsumePanelIntent(sessionId) {
@@ -20,7 +31,12 @@
       try { window.sessionStorage.removeItem(WF_PANEL_INTENT_KEY); } catch (_e) { /* ignore */ }
       if (!rec || String(rec.sessionId) !== String(sessionId)) return null;
       if (rec.view !== 'board' && rec.view !== 'canvas') return null;
-      return { view: rec.view, workspaceId: rec.workspaceId || '' };
+      return {
+        view: rec.view,
+        workspaceId: rec.workspaceId || '',
+        editJobId: rec.editJobId || '',
+        seed: rec.seed && typeof rec.seed === 'object' ? rec.seed : null,
+      };
     }
 
     const wfPanelIntentSubs = new Set();
@@ -31,10 +47,9 @@
       return () => { wfPanelIntentSubs.delete(fn); };
     }
 
-    function wfRequestPanelIntent(sessionId, view, workspaceId) {
-      if (!sessionId || (view !== 'board' && view !== 'canvas')) return;
-      wfSetPanelIntent(sessionId, view, workspaceId);
-      const rec = { sessionId: String(sessionId), view, workspaceId: workspaceId || '' };
+    function wfRequestPanelIntent(sessionId, view, workspaceId, extra) {
+      const rec = wfSetPanelIntent(sessionId, view, workspaceId, extra);
+      if (!rec) return;
       for (const fn of Array.from(wfPanelIntentSubs)) {
         try { fn(rec); } catch (_e) { /* ignore */ }
       }
@@ -140,9 +155,9 @@
       if (!finished) timer = setInterval(check, 100);
     }
 
-    function wfOpenSessionWithView(sessionId, view, workspaceId) {
+    function wfOpenSessionWithView(sessionId, view, workspaceId, extra) {
       if (!sessionId) return;
-      wfSetPanelIntent(sessionId, view, workspaceId);
+      wfRequestPanelIntent(sessionId, view, workspaceId, extra);
       const ui = wfGetUiWorkspace();
       if (ui && typeof ui.openSession === 'function') {
         try { ui.openSession(sessionId); } catch (_e) { /* caller can still use the workspace pages */ }

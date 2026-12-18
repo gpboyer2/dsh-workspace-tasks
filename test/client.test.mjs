@@ -2652,6 +2652,13 @@ test('workflow tab intent defaults to the workspace home and maps a marked sessi
   const intent = client.wfConsumePanelIntent('s1');
   assert.equal(intent.view, 'board');
   assert.equal(intent.workspaceId, 'w1');
+  assert.equal(intent.editJobId, '');
+  assert.equal(intent.seed, null);
+  const seed = { workspaceId: 'w1', nonce: 1, sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j14' };
+  client.wfSetPanelIntent('s1', 'board', 'w1', { editJobId: 'j14', seed });
+  const focused = client.wfConsumePanelIntent('s1');
+  assert.equal(focused.editJobId, 'j14');
+  assert.equal(focused.seed.afterTaskId, 'j14');
   assert.equal(client.wfConsumePanelIntent('s1'), null);
 });
 
@@ -2710,6 +2717,31 @@ test('panel intent requests reach a mounted view and stay consumable for a cold 
   client.wfRequestPanelIntent('s1', 'board', 'w1');
   assert.equal(seen.length, 1);
   client.wfConsumePanelIntent('s1');
+  const offAgain = client.wfSubscribePanelIntent((rec) => seen.push(rec));
+  const seed = { workspaceId: 'w1', nonce: 2, sessionMode: 'inherit', inheritTarget: 'job:j14', relation: 'afterTask', afterTaskId: 'j14' };
+  client.wfRequestPanelIntent('s1', 'board', 'w1', { seed });
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].seed.inheritTarget, 'job:j14');
+  assert.equal(client.wfConsumePanelIntent('s1').seed.nonce, 2);
+  offAgain();
+  client.wfConsumePanelIntent('s1');
+});
+
+test('the Workflow tab consumes task-focus and chain-seed panel intents', () => {
+  const all = (t) => (Array.isArray(t) ? t.flatMap(all) : (t && typeof t === 'object' ? [t, ...all(t.children)] : []));
+  const c1 = loadClientTestExports();
+  c1.wfSetPanelIntent('s1', 'board', 'w1', { editJobId: 'j14' });
+  const tree1 = c1.WorkflowShell({ sessionId: 's1' });
+  const board1 = all(tree1).find((e) => e.type && e.type.name === 'WfBoard');
+  assert.ok(board1);
+  assert.equal(board1.props.editJobId, 'j14');
+  const c2 = loadClientTestExports();
+  const seed = { workspaceId: 'w1', nonce: 3, sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j14' };
+  c2.wfSetPanelIntent('s1', 'board', 'w1', { seed });
+  const tree2 = c2.WorkflowShell({ sessionId: 's1' });
+  const board2 = all(tree2).find((e) => e.type && e.type.name === 'WfBoard');
+  assert.ok(board2);
+  assert.equal(board2.props.seed.afterTaskId, 'j14');
 });
 
 test('task composer defaults to a new session and serial after the current session', () => {
@@ -2961,6 +2993,251 @@ test('serial queue-in waits for its target before joining the destination sessio
   assert.equal(legacy.ready, true, 'a legacy inherit without a wait target queues immediately');
 });
 
+test('a waiting task treats a missing target session as finished instead of waiting forever', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j7', seq: 7, workspaceId: 'w1', prompt: 'source', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 's-gone', promptSeq: 4, launchedAt: 1 },
+    { id: 'j14', seq: 14, workspaceId: 'w1', prompt: 'later', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7', status: 'waiting' },
+    { id: 'j15', seq: 15, workspaceId: 'w1', prompt: 'after a session', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's-gone', status: 'waiting' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const jobs = JSON.parse(store.get(key)).map((j) => c.wfNormalizeJob(j));
+  const afterTask = jobs.find((j) => j.id === 'j14');
+  const afterSession = jobs.find((j) => j.id === 'j15');
+  const missing = () => ({ ready: true, known: false, running: false });
+  const loading = () => ({ ready: false, known: false, running: false });
+  const running = () => ({ ready: true, known: true, running: true });
+  assert.equal(c.wfJobDependencyState(afterTask, missing).idle, true, 'a deleted/predecessor session no longer blocks');
+  assert.ok(!c.wfJobDependencyState(afterTask, missing).waiting);
+  assert.equal(c.wfJobDependencyState(afterSession, missing).idle, true, 'a deleted wait-for session no longer blocks');
+  assert.equal(c.wfJobDependencyState(afterTask, loading).waiting, true, 'a loading catalog must not release the task early');
+  assert.equal(c.wfJobDependencyState(afterSession, loading).waiting, true);
+  assert.equal(c.wfJobDependencyState(afterTask, running).waiting, true, 'a running session still blocks');
+  assert.equal(c.wfJobDependencyState(afterTask, () => ({ ready: true, known: true, running: false })).idle, true);
+  assert.equal(c.wfJobWaitTarget(afterTask).id, 'j7');
+});
+
+test('the "now" action drops the wait target but refuses an unready queue destination', async () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j7', seq: 7, workspaceId: 'w1', prompt: 'source', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 's7' },
+    { id: 'j8', seq: 8, workspaceId: 'w1', prompt: 'waiting dest', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7', status: 'waiting' },
+    { id: 'j14', seq: 14, workspaceId: 'w1', prompt: 'skip wait', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7', status: 'waiting' },
+    { id: 'j15', seq: 15, workspaceId: 'w1', prompt: 'blocked dest', sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j7', inheritJobId: 'j8', status: 'waiting' },
+    { id: 'j16', seq: 16, workspaceId: 'w1', prompt: 'ready dest', sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j7', inheritJobId: 'j7', status: 'waiting' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  assert.equal(await c.wfStartWaitingJobNow('j14'), true);
+  const j14 = JSON.parse(store.get(key)).find((j) => j.id === 'j14');
+  assert.equal(j14.relation, 'now');
+  assert.equal(j14.afterTaskId, '');
+  assert.equal(j14.status, 'waiting');
+  assert.equal(await c.wfStartWaitingJobNow('j15'), false, 'a destination task without a session cannot be queued into yet');
+  const j15 = JSON.parse(store.get(key)).find((j) => j.id === 'j15');
+  assert.equal(j15.relation, 'afterTask');
+  assert.equal(await c.wfStartWaitingJobNow('j16'), true);
+  const j16 = JSON.parse(store.get(key)).find((j) => j.id === 'j16');
+  assert.equal(j16.relation, 'now');
+  assert.equal(j16.inheritJobId, 'j7', 'queue destination is kept');
+  assert.equal(await c.wfStartWaitingJobNow('j7'), false, 'finished tasks are not affected');
+});
+
+test('task flow includes all tasks, prerequisites, sessions and wait/queue arrows', () => {
+  const jobs = [
+    { id: 'j7', seq: 7, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now', sessionId: 's7' },
+    { id: 'j14', seq: 14, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7' },
+    { id: 'j15', seq: 15, workspaceId: 'w1', status: 'waiting', sessionMode: 'inherit', relation: 'afterTask', afterTaskId: 'j14', inheritJobId: 'j7' },
+    { id: 'j16', seq: 16, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's9', afterSessionTitle: 'Nine' },
+    { id: 'j21', seq: 21, workspaceId: 'w2', status: 'waiting', sessionMode: 'new', relation: 'now' },
+    { id: 'j22', seq: 22, workspaceId: 'w2', status: 'waiting', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's9' },
+    { id: 'j20', seq: 20, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now', sessionId: 's20' },
+  ];
+  const sessionsSnap = { byId: { s9: { id: 's9', title: 'Nine' }, s7: { id: 's7', title: 'Seven' }, s2: { id: 's2', title: 'Two' } } };
+  const wsSnap = {
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/tmp/w1', sessionIds: ['s9', 's7'] },
+      { workspaceId: 'w2', title: 'Two', path: '/tmp/w2', sessionIds: ['s2'] },
+    ],
+  };
+  const graph = client.wfQueueFlowGraph(jobs, sessionsSnap, wsSnap);
+  const keys = graph.nodes.map((n) => n.key);
+  assert.ok(keys.includes('j:j7'), 'finished prerequisite is shown');
+  assert.ok(keys.includes('j:j14'));
+  assert.ok(keys.includes('j:j15'));
+  assert.ok(keys.includes('s:s9'), 'wait-for session node is shown');
+  assert.ok(keys.includes('j:j20'), 'finished tasks are part of the task flow too');
+  const s9 = graph.nodes.find((n) => n.key === 's:s9');
+  assert.equal(s9.workspaceId, 'w1', 'a session node belongs to the session workspace, not its waiter workspace');
+  const edge = (from, to, kind) => graph.edges.some((e) => e.from === from && e.to === to && e.kind === kind);
+  assert.ok(edge('j:j7', 'j:j14', 'wait'));
+  assert.ok(edge('j:j14', 'j:j15', 'wait'));
+  assert.ok(edge('j:j7', 'j:j15', 'queue'), 'queue destination is its own link');
+  assert.ok(edge('s:s9', 'j:j16', 'wait'));
+  assert.ok(edge('s:s9', 'j:j22', 'wait'), 'a wait-for session in another workspace still links across lanes');
+  const flow = client.wfQueueFlowLayout(graph, {
+    workspaceOrder: ['w1', 'w2'],
+    workspaceLabel: (id) => (id === 'w1' ? 'One' : (id === 'w2' ? 'Two' : '')),
+  });
+  assert.equal(flow.nodes.length, graph.nodes.length, 'every node is placed once');
+  assert.equal(flow.comments.length, 2, 'one lane frame per workspace');
+  assert.equal(flow.comments.map((c) => c.title).join(','), 'One,Two');
+  assert.ok(flow.comments[1].x > flow.comments[0].x, 'lanes sit side by side');
+  assert.equal(flow.edges.length, graph.edges.length);
+  assert.ok(flow.edges.every((e) => e.from && e.to && e.type === 'prompt' && e.id));
+  const flowNodeIds = new Set(flow.nodes.map((n) => n.id));
+  assert.ok(flow.edges.every((e) => flowNodeIds.has(e.from) && flowNodeIds.has(e.to)), 'canvas edge endpoints match canvas node ids');
+  assert.ok(flow.edges.every((e) => e.from.startsWith('j:') || e.from.startsWith('s:')));
+  const byKey = new Map(flow.nodes.map((n) => [n.key, n]));
+  assert.ok(byKey.get('j:j14').y > byKey.get('j:j7').y, 'dependent sits below its prerequisite');
+  assert.ok(byKey.get('j:j15').y > byKey.get('j:j14').y);
+  assert.equal(byKey.get('j:j14').x, byKey.get('j:j7').x, 'a linear chain stays in its lane column');
+  assert.equal(byKey.get('j:j15').x, byKey.get('j:j14').x, 'the same chain stays one vertical band');
+  assert.ok(byKey.get('j:j21').x > byKey.get('j:j7').x, 'the second workspace is to the right');
+  assert.ok(byKey.get('j:j22').x > byKey.get('s:s9').x, 'cross-workspace dependent stays in its own right-hand lane');
+  for (const comment of flow.comments) {
+    const lane = comment.title === 'One' ? 'w1' : 'w2';
+    for (const n of graph.nodes.filter((x) => x.workspaceId === lane)) {
+      const placed = byKey.get(n.key);
+      assert.ok(placed.x >= comment.x && placed.x + placed.w <= comment.x + comment.w, 'node fits its lane width');
+      assert.ok(placed.y >= comment.y && placed.y + placed.h <= comment.y + comment.h, 'node fits its lane height');
+    }
+  }
+  for (let i = 0; i < flow.nodes.length; i += 1) {
+    for (let j = i + 1; j < flow.nodes.length; j += 1) {
+      const a = flow.nodes[i];
+      const b = flow.nodes[j];
+      const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      assert.equal(overlap, false, 'nodes never overlap');
+    }
+  }
+});
+
+test('one workspace shows every branch and independent task chain as its own vertical band', () => {
+  const jobs = [
+    { id: 'a', seq: 1, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
+    { id: 'b', seq: 2, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a' },
+    { id: 'b2', seq: 3, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a' },
+    { id: 'd', seq: 4, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
+    { id: 'd1', seq: 5, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'd' },
+  ];
+  const graph = client.wfQueueFlowGraph(jobs, { byId: {} }, {
+    items: [{ workspaceId: 'w1', title: 'One', path: '/tmp/w1', sessionIds: [] }],
+  });
+  assert.equal(graph.nodes.length, 5, 'finished tasks and all of their chains stay visible');
+  assert.equal(graph.edges.length, 3);
+  const flow = client.wfQueueFlowLayout(graph, {
+    workspaceOrder: ['w1'],
+    workspaceLabel: () => 'One',
+  });
+  assert.equal(flow.comments.length, 1, 'all bands share the workspace lane');
+  const byKey = new Map(flow.nodes.map((n) => [n.key, n]));
+  const a = byKey.get('j:a');
+  const b = byKey.get('j:b');
+  const b2 = byKey.get('j:b2');
+  const d = byKey.get('j:d');
+  const d1 = byKey.get('j:d1');
+  assert.equal(b.y, b2.y, 'the two branches sit side by side at the same level');
+  assert.notEqual(b.x, b2.x);
+  assert.ok(b.y > a.y);
+  assert.ok(d1.y > d.y);
+  assert.equal(d.y, a.y, 'an independent chain starts at the top of its own band');
+  assert.equal(d1.y, b.y, 'the independent chain aligns its own levels independently');
+  assert.ok(d.x + d.w <= Math.min(a.x, b.x, b2.x) || d.x >= Math.max(a.x, b.x, b2.x),
+    'the independent chain occupies its own horizontal band');
+});
+
+test('shared task helpers resolve workspace, anchor session and queue node presentation', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j7', seq: 7, workspaceId: 'w1', prompt: 'source', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 's7' },
+    { id: 'j14', seq: 14, workspaceId: 'w1', prompt: 'later', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7', status: 'waiting' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const jobs = JSON.parse(store.get(key)).map((j) => c.wfNormalizeJob(j));
+  const sessionsSnap = {
+    phase: 'ready',
+    byId: {
+      s7: { id: 's7', title: 'Seven', origin: 'user' },
+      s8: { id: 's8', title: 'Eight', origin: 'subagent' },
+      s9: { id: 's9', title: 'Nine', origin: 'user' },
+    },
+  };
+  const wsSnap = {
+    archivedSessionIds: ['s9'],
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/tmp/w1', sessionIds: ['s8', 's9', 's7'] },
+      { workspaceId: 'w2', title: 'Two', path: '/tmp/w2', sessionIds: [] },
+    ],
+  };
+  assert.equal(c.wfFindWorkspaceById(wsSnap, 'w2').title, 'Two');
+  assert.equal(c.wfFindWorkspaceById(wsSnap, 'missing'), null);
+  const j14 = jobs.find((j) => j.id === 'j14');
+  assert.equal(c.wfJobAnchorSession(j14, jobs, sessionsSnap, wsSnap), 's7', 'a task anchors to its predecessor session');
+  const orphan = c.wfNormalizeJob({ id: 'j20', seq: 20, workspaceId: 'w1', prompt: 'orphan', sessionMode: 'new', relation: 'now', status: 'waiting' });
+  assert.equal(c.wfJobAnchorSession(orphan, jobs, sessionsSnap, wsSnap), 's7',
+    'an unstarted task falls back to a visible workspace session');
+  assert.equal(c.wfJobAnchorSession(orphan, jobs, { phase: 'ready', byId: {} }, { items: [] }), '',
+    'a ready catalog without the row leaves no anchor');
+  assert.equal(c.wfAnchorSessionTitle(sessionsSnap, 's7', ''), 'Seven');
+  assert.equal(c.wfAnchorSessionTitle(sessionsSnap, 's-gone', 'Fallback'), 'Fallback');
+  assert.equal(c.wfAnchorSessionTitle(sessionsSnap, '', 'x'), '');
+  const view = c.wfQueueNodeView({ key: 'j:j14', kind: 'job', job: j14 }, { lang: 'en', jobs, sessionsSnap });
+  assert.equal(view.title, 'Task #14');
+  assert.equal(view.statusLabel, 'WAITING');
+  assert.equal(view.hasActions, true);
+  assert.equal(view.statusColor, c.wfJobStatusColor('waiting'));
+  assert.equal(c.wfJobStatusColor('done'), '#2da44e');
+  assert.equal(view.prompt, 'later');
+  const missing = c.wfQueueNodeView({ key: 's:sX', kind: 'session', sessionId: 'sX' }, { lang: 'zh', jobs, sessionsSnap });
+  assert.equal(missing.missing, true);
+  assert.equal(missing.statusLabel, '已不存在');
+  assert.equal(missing.hasActions, false);
+});
+
+test('the queued panel mounts the shared workflow canvas instead of a separate flow UI', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j7', seq: 7, workspaceId: 'w1', workspaceTitle: 'One', prompt: 'source', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 's-gone' },
+    { id: 'j14', seq: 14, workspaceId: 'w1', workspaceTitle: 'One', prompt: 'later', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j7', status: 'waiting' },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const tree = c.WfQueuePanel();
+  const all = (t) => (Array.isArray(t) ? t.flatMap(all) : (t && typeof t === 'object' ? [t, ...all(t.children)] : []));
+  const canvas = all(tree).find((e) => e.type && e.type.name === 'WorkflowCanvas');
+  assert.ok(canvas, 'queue panel renders WorkflowCanvas');
+  const flow = canvas.props.flowView;
+  assert.equal(flow.nodes.length, 2);
+  assert.equal(flow.edges.length, 1);
+  assert.equal(flow.comments.length, 1);
+  assert.equal(flow.comments[0].title, 'One');
+  const out = canvas.type(canvas.props);
+  const nodes = all(out).filter((e) => e.type && e.type.name === 'WfQueueCanvasNode');
+  assert.equal(nodes.length, 2, 'flow nodes go through the canvas node render hook');
+  assert.ok(nodes.some((e) => e.props.node.key === 'j:j14'));
+  const waitingEl = nodes.find((e) => e.props.node.key === 'j:j14');
+  const nodeOut = waitingEl.type(waitingEl.props);
+  const actions = all(nodeOut).find((e) => e.type && e.type.name === 'WfJobChainActions');
+  assert.ok(actions, 'waiting canvas nodes reuse the three shared actions');
+  const actionBar = actions.type(actions.props);
+  const buttons = all(actionBar).filter((e) => e.type === 'button');
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons[2].props.style, buttons[0].props.style, 'Now uses the same quiet button style');
+  const seen = [];
+  const off = c.wfSubscribePanelIntent((rec) => seen.push(rec));
+  waitingEl.props.onOpenJob(waitingEl.props.node.job);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].view, 'board');
+  assert.equal(seen[0].workspaceId, 'w1');
+  assert.equal(seen[0].editJobId, 'j14', 'clicking a waiting node locates and edits that task');
+  assert.equal(seen[0].sessionId, 's-gone');
+  waitingEl.props.onChainJob(waitingEl.props.node.job, 'inherit');
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].seed.sessionMode, 'inherit');
+  assert.equal(seen[1].seed.inheritTarget, 'job:j14');
+  off();
+  c.wfConsumePanelIntent('s-gone');
+});
+
 test('inherited serial labels show both wait target and destination', () => {
   const jobs = [
     { id: 'j1', seq: 1, workspaceId: 'w1', prompt: 'src' },
@@ -2996,6 +3273,8 @@ test('composer helpers own link parsing, input assembly and run-mode defaults', 
   assert.equal(client.wfJobComposerDefaults('').runMode, 'parallel');
   assert.equal(client.wfJobStatusLabel('launching', false), '启动中');
   assert.equal(client.wfJobStatusLabel('waiting', true), 'WAITING');
+  assert.equal(client.wfJobStatusClassName('launched'), 'dsh-wc-status-started');
+  assert.equal(client.wfJobStatusClassName('done'), undefined);
   const parallel = client.wfJobComposerInput({
     workspaceId: 'w1', workspaceTitle: 'Workspace', prompt: 'p', attachments: [],
     runMode: 'parallel', sessionMode: 'inherit', inheritTarget: 'job:j9',

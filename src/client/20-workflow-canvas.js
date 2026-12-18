@@ -36,19 +36,21 @@
     // === SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===
     function WorkflowCanvas(props) {
       const sessionId = props && props.sessionId;
-      const stored = useRef(loadDoc(sessionId));
+      const flowView = props && props.flowView;
+      const stored = useRef(flowView ? null : loadDoc(sessionId));
       const initial = stored.current;
-      const initialDir = (initial && (initial.direction === 'tb' || initial.direction === 'lr'))
+      const initialDir = !flowView && (initial && (initial.direction === 'tb' || initial.direction === 'lr'))
         ? initial.direction
-        : loadDefaultDirection();
+        : (flowView ? 'tb' : loadDefaultDirection());
 
       const [nodes, setNodes] = useState(() => {
+        if (flowView) return flowView.nodes || [];
         if (initial) return initial.nodes;
         const dn = defaultNodes();
         return initialDir === 'tb' ? layoutGraph(dn, defaultEdges(), 'tb') : dn;
       });
-      const [edges, setEdges] = useState(() => (initial ? initial.edges : defaultEdges()));
-      const [comments, setComments] = useState(() => normalizeCommentsUI(initial && initial.comments));
+      const [edges, setEdges] = useState(() => (flowView ? (flowView.edges || []) : (initial ? initial.edges : defaultEdges())));
+      const [comments, setComments] = useState(() => normalizeCommentsUI(flowView ? flowView.comments : (initial && initial.comments)));
       const [commentEditFor, setCommentEditFor] = useState(null);
       const [commentTitleEditId, setCommentTitleEditId] = useState(null);
       const [commentBodyEditId, setCommentBodyEditId] = useState(null);
@@ -94,10 +96,18 @@
       // Main-chat selection, used when a node inherits the model (and its reasoning levels).
       const [mainSelection, setMainSelection] = useState(null);
       const [openModelFor, setOpenModelFor] = useState(null);
-      const [enabled, setEnabled] = useState(() => Boolean(initial && initial.enabled));
+      const [enabled, setEnabled] = useState(() => Boolean(!flowView && initial && initial.enabled));
       const [direction, setDirection] = useState(initialDir);
       const directionRef = useRef(direction);
       directionRef.current = direction;
+
+      const flowVersion = flowView && flowView.version;
+      useEffect(() => {
+        if (!flowView) return;
+        setNodes(flowView.nodes || []);
+        setEdges(flowView.edges || []);
+        setComments(normalizeCommentsUI(flowView.comments));
+      }, [flowVersion]);
 
       const rootElRef = useRef(null);
       const canvasWrapRef = useRef(null);
@@ -264,6 +274,7 @@
       const lastSyncedCommentsRef = useRef('');
       const lastLocalEditAtRef = useRef(initial && typeof initial.at === 'number' ? initial.at : 0);
       useEffect(() => {
+        if (flowView) return undefined;
         if (!didInitSaveRef.current) {
           didInitSaveRef.current = true;
           return undefined;
@@ -1184,9 +1195,10 @@
         if (didCenter.current) return;
         if (!nodesRef.current.length) return;
         didCenter.current = true;
+        const fit = () => fitView(nodesRef.current, flowView ? commentsRef.current : undefined);
         const raf = typeof requestAnimationFrame === 'function'
-          ? requestAnimationFrame(() => fitView(nodesRef.current))
-          : setTimeout(() => fitView(nodesRef.current), 0);
+          ? requestAnimationFrame(fit)
+          : setTimeout(fit, 0);
         return () => {
           if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
           else clearTimeout(raf);
@@ -2249,6 +2261,7 @@
           // Ignore IME composition events (e.g. pressing Escape/Enter while selecting Chinese candidates)
           // and ignore shortcuts while this keepMounted session tab is hidden.
           if (wfIsComposingEvent(ev) || isDockElementHidden(rootElRef.current)) return;
+          if (flowView) return;
           const act = keyActionsRef.current;
           if (!act) return;
           if (act.recordingAction) {
@@ -2439,6 +2452,14 @@
       }, [dragging]);
 
       const onCanvasDown = (e) => {
+        if (flowView) {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          panDrag.current = { lastX: e.clientX, lastY: e.clientY };
+          setPanning(true);
+          setDragging(true);
+          return;
+        }
         if (e.button === 2) {
           e.preventDefault();
           try { window.getSelection().removeAllRanges(); } catch (_sel) { /* ignore */ }
@@ -2981,6 +3002,7 @@
         }
       }, [enabled, sessionRunning]);
       useEffect(() => {
+        if (flowView) return undefined;
         if (!AUTO_CANVAS) return undefined;
         let remote;
         try { remote = hostCtx && hostCtx.remote; } catch (_e) { remote = undefined; }
@@ -4234,7 +4256,7 @@
         onMouseEnter: () => { pointerInsideRoot.current = true; },
         onMouseLeave: () => { pointerInsideRoot.current = false; },
       },
-        h('div', { style: S.toolbar },
+        h('div', { style: flowView ? { display: 'none' } : S.toolbar },
           h('button', { style: S.btn, onClick: () => addNode('agent'), type: 'button' }, t('addAgent')),
           h('button', { style: S.btn, onClick: () => addNode('lead'), type: 'button' }, t('addLead')),
           h('button', { style: S.btn, onClick: () => addNode('condition'), type: 'button' }, t('addCond')),
@@ -4906,7 +4928,7 @@
             if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
           },
         },
-          h('div', { style: S.floatTopLeft, onMouseDown: (e) => e.stopPropagation() },
+          h('div', { style: flowView ? { display: 'none' } : S.floatTopLeft, onMouseDown: (e) => e.stopPropagation() },
             h('button', {
               style: enabled
                 ? {
@@ -5143,6 +5165,7 @@
               'data-summary-pill': hasData ? 'active' : 'idle',
               style: {
                 ...S.floatSummaryBtn,
+                ...(flowView ? { display: 'none' } : null),
                 borderColor: baseBorder,
                 color: hasData ? C.text : C.dim,
                 opacity: hasData ? 1 : 0.6,
@@ -5232,7 +5255,7 @@
               const headDivBw = (1 / headScale).toFixed(2) + 'px';
               const headRad = (10 / headScale).toFixed(2) + 'px';
               const headLayoutW = cm.w / headScale;
-              const showHeadActions = headLayoutW >= 126 || isPopOpen;
+              const showHeadActions = !flowView && (headLayoutW >= 126 || isPopOpen);
               const titleTextShown = (cm.title && cm.title.trim()) || t('commentTitlePh');
               let estTitleW = 16 + (showHeadActions ? 48 : 0);
               for (let ti = 0; ti < titleTextShown.length; ti += 1) {
@@ -5287,6 +5310,7 @@
                     borderRadius: headRad + ' ' + headRad + ' ' + (headOverhang ? (6 / headScale).toFixed(2) + 'px' : '0') + ' 0',
                     transform: headScale > 1.01 ? ('scale(' + headScale.toFixed(4) + ')') : undefined,
                     transformOrigin: 'left bottom',
+                    pointerEvents: flowView ? 'none' : 'auto',
                   },
                   title: t('commentHeaderTip'),
                   onMouseDown: (e) => onCommentHeaderDown(e, cm, 'title'),
@@ -5490,6 +5514,7 @@
                   }),
                   h('div', { style: { textAlign: 'right', fontSize: '9px', color: C.dim, marginTop: '3px', fontVariantNumeric: 'tabular-nums' } }, (cm.body || '').length + '/4000'),
                 ),
+                !flowView && h(React.Fragment, null,
                 h('div', {
                   style: { position: 'absolute', left: '-4px', top: (COMMENT_HEADER_H + 4) + 'px', bottom: '8px', width: '8px', cursor: 'ew-resize', pointerEvents: 'auto', zIndex: 3 },
                   title: t('commentResizeTip'),
@@ -5537,6 +5562,7 @@
                   h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', style: { display: 'block', pointerEvents: 'none' } },
                     h('path', { d: 'M 9 3 L 3 9 M 9 6.5 L 6.5 9', stroke: pal.accent, strokeWidth: 1.4, strokeLinecap: 'round' }),
                   ),
+                ),
                 ),
               );
             }),
@@ -5689,6 +5715,7 @@
               );
             }),
             nodes.map((node) => {
+              if (flowView && typeof flowView.renderNode === 'function') return flowView.renderNode(node);
               const isEntry = node.id === 'lead';
               const isLeadKind = node.kind === 'lead';
               const isCondKind = node.kind === 'condition';

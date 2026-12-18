@@ -172,9 +172,13 @@
 
     const wfJobIdleSince = new Map();
 
-    function wfJobRunningState(sessionId) {
-      const state = wfSessionCatalogState(sessionId);
-      return state.known ? state.running : null;
+    /** Wait state for one session; a ready catalog without that row ends the wait. */
+    function wfJobSessionWaitState(sessionId, readSessionState) {
+      const state = (readSessionState || wfSessionCatalogState)(sessionId);
+      if (!state || !state.ready) return { waiting: true };
+      if (!state.known) return { idle: true, gone: true };
+      if (state.running) return { waiting: true };
+      return { idle: true };
     }
 
     /** A source task whose session can take a queued successor. */
@@ -220,35 +224,34 @@
     }
 
     /** Wait for a source task's session to settle; shared by afterTask and legacy afterJob. */
-    function wfJobWaitForSourceSession(job, sourceId) {
+    function wfJobWaitForSourceSession(job, sourceId, readSessionState) {
       const src = wfFindJob(sourceId);
       if (!src) return { failure: '前置任务已不存在' };
       if (!src.sessionId) {
         if (src.status === 'failed' || src.status === 'cancelled') return { failure: '前置任务没有启动' };
-        return { waiting: true };
+        if (src.status === 'waiting' || src.status === 'launching') return { waiting: true };
+        return { failure: '前置任务没有可用的会话' };
       }
       if (src.status === 'waiting' || src.status === 'launching' || src.status === 'launched') return { waiting: true };
       if ((src.status === 'failed' || src.status === 'cancelled') && !src.promptSeq) return { failure: '前置任务没有启动' };
       if (src.launchedAt && Date.now() - src.launchedAt < 600) return { waiting: true };
-      const running = wfJobRunningState(src.sessionId);
-      if (running === null) return { waiting: true };
-      if (running) { wfJobIdleSince.delete(job.id); return { waiting: true }; }
+      const wait = wfJobSessionWaitState(src.sessionId, readSessionState);
+      if (wait.waiting) { wfJobIdleSince.delete(job.id); return { waiting: true }; }
       return { idle: true };
     }
 
     /** Dependency state for a waiting job: ready / idle / waiting / failure. */
-    function wfJobDependencyState(job) {
+    function wfJobDependencyState(job, readSessionState) {
       if (!job) return { waiting: true };
       if (job.sessionMode === 'inherit') {
         // A serial queue-in task has two independent links: a wait target and a destination session.
         let waitState = { ready: true };
         if (job.relation === 'afterTask' || job.relation === 'afterJob') {
-          waitState = wfJobWaitForSourceSession(job, job.relation === 'afterTask' ? job.afterTaskId : job.afterJobId);
+          waitState = wfJobWaitForSourceSession(job, job.relation === 'afterTask' ? job.afterTaskId : job.afterJobId, readSessionState);
         } else if (job.relation === 'afterSession') {
-          const running = wfJobRunningState(job.afterSessionId);
-          if (running === null) waitState = { waiting: true };
-          else if (running) { wfJobIdleSince.delete(job.id); waitState = { waiting: true }; }
-          else waitState = { idle: true };
+          if (!job.afterSessionId) return { failure: '没有选择要等待的会话' };
+          waitState = wfJobSessionWaitState(job.afterSessionId, readSessionState);
+          if (waitState.waiting) wfJobIdleSince.delete(job.id);
         }
         if (waitState.failure) return waitState;
         // The destination only has to exist: a running session is fine, the prompt queues there.
@@ -268,15 +271,15 @@
       if (job.relation === 'now') return { ready: true };
       // Legacy pre-release relation; retained so old waiting records can still finish.
       if (job.relation === 'afterJob') {
-        return wfJobWaitForSourceSession(job, job.afterJobId);
+        return wfJobWaitForSourceSession(job, job.afterJobId, readSessionState);
       }
       if (job.relation === 'afterTask') {
-        return wfJobWaitForSourceSession(job, job.afterTaskId);
+        return wfJobWaitForSourceSession(job, job.afterTaskId, readSessionState);
       }
       if (job.relation === 'afterSession') {
-        const running = wfJobRunningState(job.afterSessionId);
-        if (running === null) return { waiting: true };
-        if (running) { wfJobIdleSince.delete(job.id); return { waiting: true }; }
+        if (!job.afterSessionId) return { failure: '没有选择要等待的会话' };
+        const wait = wfJobSessionWaitState(job.afterSessionId, readSessionState);
+        if (wait.waiting) { wfJobIdleSince.delete(job.id); return { waiting: true }; }
         return { idle: true };
       }
       return { waiting: true };
@@ -648,6 +651,35 @@
       wfCleanupJobAttachments(job);
       wfNotify((job.lang === 'en' ? 'Task ' : '任务 ') + wfJobSeq(job) + (job.lang === 'en' ? ' cancelled.' : ' 已取消。'));
       wfKickScheduler(20);
+    }
+
+    /** Drop the wait target and start a waiting task on its next scheduler pass. */
+    async function wfStartWaitingJobNow(id) {
+      return wfWithJobLock(id, async () => {
+        const job = wfReadStoredJob(id) || wfFindJob(id);
+        if (!job || job.status !== 'waiting') return false;
+        const en = job.lang === 'en';
+        if (job.sessionMode === 'inherit') {
+          if (job.inheritJobId) {
+            const dest = wfFindJob(job.inheritJobId);
+            if (!dest || !wfJobSessionUsableForInherit(dest) || !dest.sessionId) {
+              wfNotify(en ? 'The destination session is not ready yet.' : '要排入的会话还没准备好。');
+              return false;
+            }
+          } else if (!job.inheritSessionId) {
+            wfNotify(en ? 'Pick a session to queue in first.' : '请先选择要排入的会话。');
+            return false;
+          }
+        }
+        wfPatchJob(id, {
+          relation: 'now', afterTaskId: '', afterJobId: '',
+          afterSessionId: '', afterSessionTitle: '', error: '',
+        });
+        wfJobIdleSince.delete(id);
+        wfKickScheduler(20);
+        wfNotify(en ? 'Task ' + wfJobSeq(job) + ' will start now.' : '任务 ' + wfJobSeq(job) + ' 将立即开始。');
+        return true;
+      });
     }
 
     function wfRemoveJob(id) {

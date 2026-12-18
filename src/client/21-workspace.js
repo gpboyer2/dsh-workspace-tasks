@@ -153,6 +153,10 @@
         if (stopPropagation && ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         if (typeof onChain === 'function') onChain(job, kind);
       };
+      const startNow = (ev) => {
+        if (stopPropagation && ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        void wfStartWaitingJobNow(job.id);
+      };
       return h(React.Fragment, null,
         h('button', {
           type: 'button', style: WF_UI.smallBtn,
@@ -164,6 +168,11 @@
           title: en ? 'Queue a task in the session this task will create' : '等这个任务启动后，在它创建的会话里接着排队执行',
           onClick: chain('inherit'),
         }, en ? 'Queue in its session' : '在它的会话中排队'),
+        h('button', {
+          type: 'button', style: WF_UI.smallBtn,
+          title: en ? 'Start this waiting task now without waiting for its target' : '不等等待目标，立即开始这个任务',
+          onClick: startNow,
+        }, en ? 'Now' : '立刻'),
       );
     }
 
@@ -238,7 +247,7 @@
       const sessionsSnap = useWfSessionsList();
       const jobs = useWfJobs();
       const [filter, setFilter] = useState('active');
-      const workspace = (wsSnap.items || []).find((w) => w && w.workspaceId === workspaceId) || null;
+      const workspace = wfFindWorkspaceById(wsSnap, workspaceId);
       if (!workspace) {
         return h('div', { style: WF_UI.page },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' } },
@@ -317,16 +326,8 @@
       const en = lang === 'en';
       const sessionLabel = wfJobSessionLabel(job, jobs, sessionsSnap, en);
       const relationLabel = wfJobRelationLabel(job, jobs, sessionsSnap, en);
-      const statusColors = {
-        waiting: C.accent,
-        launching: C.accent,
-        launched: C.text,
-        done: '#2da44e',
-        failed: '#e5534b',
-        cancelled: C.dim,
-      };
       const statusLabel = wfJobStatusLabel(job.status, en);
-      const statusColor = statusColors[job.status] || C.dim;
+      const statusColor = wfJobStatusColor(job.status);
       const isWaiting = job.status === 'waiting';
       const attachmentList = Array.isArray(job.attachments) ? job.attachments : [];
       const promptText = wfJobPromptText(job, en);
@@ -353,7 +354,10 @@
       },
         h('div', { style: WF_UI.jobHead },
           h('span', { style: WF_UI.jobSeq }, wfJobSeq(job)),
-          h('span', { style: { ...WF_UI.jobStatus, color: statusColor } }, statusLabel),
+          h('span', {
+            className: wfJobStatusClassName(job.status),
+            style: { ...WF_UI.jobStatus, color: statusColor },
+          }, statusLabel),
           h('span', { style: WF_UI.jobPrompt, title: promptText }, promptText),
         ),
         attachmentList.length
@@ -430,7 +434,7 @@
       const wsSnap = useWfWorkspaces();
       const sessionsSnap = useWfSessionsList();
       const jobs = useWfJobs();
-      const workspace = (wsSnap.items || []).find((w) => w && w.workspaceId === workspaceId) || null;
+      const workspace = wfFindWorkspaceById(wsSnap, workspaceId);
       const editJob = editJobId ? (jobs || []).find((j) => j && j.id === editJobId && j.workspaceId === workspaceId) : null;
       const waitingEditJob = editJob && editJob.status === 'waiting' ? editJob : null;
       const activeSeed = !waitingEditJob && seed && seed.workspaceId === workspaceId ? seed : null;
@@ -449,8 +453,7 @@
           h('div', { style: WF_UI.empty }, en ? 'This workspace is no longer available.' : '这个工作区已不存在。'),
         );
       }
-      const anchorSummary = anchorSessionId && sessionsSnap.byId ? sessionsSnap.byId[anchorSessionId] : null;
-      const anchorTitle = anchorSessionId ? (wfSessionLabel(anchorSummary) || anchorSessionTitle || anchorSessionId.slice(-8)) : '';
+      const anchorTitle = wfAnchorSessionTitle(sessionsSnap, anchorSessionId, anchorSessionTitle);
       return h('div', { style: WF_UI.page },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', flexWrap: 'wrap' } },
           h('button', { type: 'button', style: WF_UI.smallBtn, onClick: onBackSessions }, en ? '← Sessions' : '← 会话列表'),
@@ -492,15 +495,18 @@
       const initial = useState(() => {
         const intent = wfConsumePanelIntent(sessionId);
         if (intent) {
-          return { view: intent.view, workspaceId: intent.workspaceId || '', anchorSessionId: sessionId };
+          return {
+            view: intent.view, workspaceId: intent.workspaceId || '', anchorSessionId: sessionId,
+            editJobId: intent.editJobId || '', seed: intent.seed || null,
+          };
         }
-        return { view: 'home', workspaceId: '', anchorSessionId: '' };
+        return { view: 'home', workspaceId: '', anchorSessionId: '', editJobId: '', seed: null };
       })[0];
       const [view, setView] = useState(initial.view);
       const [workspaceId, setWorkspaceId] = useState(initial.workspaceId || '');
       const [anchorSessionId, setAnchorSessionId] = useState(initial.anchorSessionId || '');
-      const [editJobId, setEditJobId] = useState('');
-      const [composeSeed, setComposeSeed] = useState(null);
+      const [editJobId, setEditJobId] = useState(initial.editJobId || '');
+      const [composeSeed, setComposeSeed] = useState(initial.seed || null);
       useEffect(() => {
         try { wfInitJobRunner(); } catch (_e) { /* ignore */ }
       }, []);
@@ -512,11 +518,17 @@
             && view === 'board'
             && String(anchorSessionId) === String(sessionId)
             && (rec.workspaceId === workspaceId || !rec.workspaceId);
-          if (sameBoard) return;
+          if (sameBoard) {
+            if (rec.editJobId || rec.seed) {
+              setEditJobId(rec.editJobId || '');
+              setComposeSeed(rec.seed || null);
+            }
+            return;
+          }
           setWorkspaceId(rec.workspaceId || '');
           setAnchorSessionId(sessionId);
-          setEditJobId('');
-          setComposeSeed(null);
+          setEditJobId(rec.editJobId || '');
+          setComposeSeed(rec.seed || null);
           setView(rec.view);
         });
         return off;

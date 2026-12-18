@@ -236,6 +236,11 @@
       return found || null;
     }
 
+    function wfFindWorkspaceById(workspacesSnap, workspaceId) {
+      const items = (workspacesSnap && Array.isArray(workspacesSnap.items)) ? workspacesSnap.items : [];
+      return items.find((w) => w && w.workspaceId === workspaceId) || null;
+    }
+
     function wfWorkspaceIdForSession(sessionId) {
       if (!sessionId) return '';
       const sessionsSnap = wfSessionsSnapshot();
@@ -262,6 +267,13 @@
     function wfSessionTitleOf(sessionsSnap, id, fallback) {
       const s = sessionsSnap && sessionsSnap.byId ? sessionsSnap.byId[id] : null;
       return wfSessionLabel(s) || fallback || (id ? String(id).slice(-10) : '');
+    }
+
+    /** Title for a task board's anchor session, with the id tail as the last fallback. */
+    function wfAnchorSessionTitle(sessionsSnap, sessionId, fallbackTitle) {
+      if (!sessionId) return '';
+      const summary = sessionsSnap && sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
+      return wfSessionLabel(summary) || String(fallbackTitle || '') || String(sessionId).slice(-8);
     }
 
     function wfFormatWhen(ms) {
@@ -336,6 +348,24 @@
         cancelled: en ? 'CANCELLED' : '已取消',
       };
       return labels[status] || String(status || '');
+    }
+
+    /** Class for the quiet green breathing treatment on "started" status labels. */
+    function wfJobStatusClassName(status) {
+      return status === 'launched' ? 'dsh-wc-status-started' : undefined;
+    }
+
+    /** Color for one task status, shared by task cards and flow nodes. */
+    function wfJobStatusColor(status) {
+      const colors = {
+        waiting: C.accent,
+        launching: C.accent,
+        launched: '#3fb950',
+        done: '#2da44e',
+        failed: '#e5534b',
+        cancelled: C.dim,
+      };
+      return colors[status] || C.dim;
     }
 
     function wfFilterChoices(options, query) {
@@ -523,4 +553,54 @@
         return (en ? 'Serial · wait for session “' : '串行 · 等会话「') + wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) + (en ? '”' : '」') + (en ? ' to finish' : '结束');
       }
       return en ? 'Parallel · start now' : '并行 · 立即开始';
+    }
+
+    /** The task or session a queued task waits for, or null. */
+    function wfJobWaitTarget(job) {
+      if (!job) return null;
+      if (job.relation === 'afterTask' && job.afterTaskId) {
+        return { kind: 'job', id: String(job.afterTaskId) };
+      }
+      if (job.relation === 'afterJob' && job.afterJobId) {
+        return { kind: 'job', id: String(job.afterJobId) };
+      }
+      if (job.relation === 'afterSession' && job.afterSessionId) {
+        return { kind: 'session', id: String(job.afterSessionId), title: job.afterSessionTitle || '' };
+      }
+      return null;
+    }
+
+    /** The session a queue-in task joins, expressed as a task or session target. */
+    function wfJobQueueTarget(job) {
+      if (!job || job.sessionMode !== 'inherit') return null;
+      if (job.inheritJobId) return { kind: 'job', id: String(job.inheritJobId) };
+      if (job.inheritSessionId) return { kind: 'session', id: String(job.inheritSessionId) };
+      return null;
+    }
+
+    /** Existing session to open for a task: its own links first, then a workspace session. */
+    function wfJobAnchorSession(job, jobs, sessionsSnap, wsSnap) {
+      if (!job) return '';
+      const inheritJob = job.inheritJobId ? wfFindJob(job.inheritJobId, jobs) : null;
+      const waitJob = job.afterTaskId
+        ? wfFindJob(job.afterTaskId, jobs)
+        : (job.afterJobId ? wfFindJob(job.afterJobId, jobs) : null);
+      const usable = (id) => {
+        if (!id) return false;
+        if (sessionsSnap && sessionsSnap.phase === 'ready' && sessionsSnap.byId && !sessionsSnap.byId[id]) return false;
+        return true;
+      };
+      const direct = [
+        job.sessionId, job.sourceSessionId, job.inheritSessionId,
+        inheritJob && inheritJob.sessionId, waitJob && waitJob.sessionId,
+      ].find(usable);
+      if (direct) return direct;
+      const ws = wfFindWorkspaceById(wsSnap, job.workspaceId);
+      const archived = new Set(Array.isArray(wsSnap && wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
+      for (const id of (ws && Array.isArray(ws.sessionIds) ? ws.sessionIds : [])) {
+        const summary = sessionsSnap && sessionsSnap.byId ? sessionsSnap.byId[id] : null;
+        if (!summary || archived.has(id) || !wfIsUserFacingSession(summary)) continue;
+        return id;
+      }
+      return '';
     }

@@ -181,10 +181,9 @@
       const jobs = useWfJobs();
       const editing = Boolean(editJob && editJob.id && editJob.status === 'waiting');
       const editingId = editing ? editJob.id : '';
-      const workspace = (wsSnap.items || []).find((w) => w && w.workspaceId === workspaceId) || null;
+      const workspace = wfFindWorkspaceById(wsSnap, workspaceId);
       const listed = workspace ? wfWorkspaceSessions(workspace, sessionsSnap, 'all', wsSnap.archivedSessionIds) : [];
-      const anchorSummary = anchorSessionId && sessionsSnap.byId ? sessionsSnap.byId[anchorSessionId] : null;
-      const anchorTitle = anchorSessionId ? (wfSessionLabel(anchorSummary) || anchorSessionTitle || anchorSessionId.slice(-8)) : '';
+      const anchorTitle = wfAnchorSessionTitle(sessionsSnap, anchorSessionId, anchorSessionTitle);
       const sessionChoices = [];
       const seenSessions = new Set();
       const addSessionChoice = (id, archived, isAnchor) => {

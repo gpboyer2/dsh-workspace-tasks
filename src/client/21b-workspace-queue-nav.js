@@ -124,7 +124,84 @@
       );
     }
 
-    /** Central panel listing every task that is queued or starting, across workspaces. */
+    /** One task/session node drawn inside the shared workflow canvas. */
+    function WfQueueCanvasNode({ node, lang, jobs, sessionsSnap, workspaceLabel, onOpenJob, onOpenSession, onChainJob }) {
+      const view = wfQueueNodeView(node, { lang, jobs, sessionsSnap });
+      const { isSession, job, sessionId, missing, statusColor, hasActions, title, statusLabel, relation, prompt } = view;
+      const stop = (ev) => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); };
+      const open = () => {
+        if (isSession) onOpenSession(node);
+        else onOpenJob(job);
+      };
+      return h('div', {
+        'data-wf-flow-node': node.key, className: 'dsh-wc-flow-node', title: prompt,
+        style: {
+          ...S.node,
+          left: node.x + WORLD_PAD, top: node.y + WORLD_PAD,
+          cursor: 'pointer', userSelect: 'none',
+          border: missing ? '1px dashed ' + C.dim : '1px solid ' + C.border,
+          opacity: missing ? 0.78 : 1,
+        },
+        onMouseDown: stop,
+        onClick: (ev) => { stop(ev); open(); },
+        onMouseEnter: (e) => { e.currentTarget.style.borderColor = C.accent; },
+        onMouseLeave: (e) => { e.currentTarget.style.borderColor = missing ? C.dim : C.border; },
+      },
+        h('div', { style: S.nodeChromeClip },
+          h('div', { style: { ...S.topBar, background: statusColor } }),
+          h('div', { style: S.nodeHeader }),
+        ),
+        h('div', { style: S.bandDivider }),
+        h('div', { style: { ...S.titleReadonly, right: '10px' } }, title),
+        h('div', {
+          style: {
+            position: 'absolute', left: 10, right: 10, top: 38, zIndex: 2,
+            display: 'flex', alignItems: 'center', gap: '6px',
+          },
+        },
+          h('span', {
+            className: isSession ? undefined : wfJobStatusClassName(job.status),
+            style: { fontSize: '10px', fontWeight: 600, color: statusColor, whiteSpace: 'nowrap' },
+          }, statusLabel),
+          workspaceLabel
+            ? h('span', { style: { fontSize: '9px', color: C.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: 'auto' } }, workspaceLabel)
+            : null,
+        ),
+        h('div', {
+          style: {
+            position: 'absolute', left: 10, right: 10, top: 58, height: hasActions ? '100px' : '108px', zIndex: 2,
+            fontSize: '11px', lineHeight: '16px', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+            overflow: 'hidden', color: missing ? C.dim : C.text,
+          },
+        }, prompt),
+        h('div', {
+          style: {
+            position: 'absolute', left: 10, right: 10, top: hasActions ? 164 : 180, zIndex: 2, fontSize: '9px',
+            lineHeight: '14px', color: C.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          },
+        }, isSession ? sessionId : relation),
+        !hasActions && job && job.error
+          ? h('div', {
+            style: {
+              position: 'absolute', left: 10, right: 10, top: 198, zIndex: 2, fontSize: '9px',
+              lineHeight: '12px', color: '#e5534b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            },
+          }, job.error)
+          : null,
+        hasActions
+          ? h('div', {
+            style: {
+              position: 'absolute', left: 9, right: 9, bottom: 6, zIndex: 3,
+              display: 'flex', flexWrap: 'wrap', gap: '4px',
+            },
+            onMouseDown: stop,
+            onClick: stop,
+          }, h(WfJobChainActions, { job, lang, onChain: onChainJob, stopPropagation: true }))
+          : null,
+      );
+    }
+
+    /** Central panel showing queued tasks on the same canvas used by the workflow graph. */
     function WfQueuePanel() {
       const en = useWfPanelLang() === 'en';
       useEffect(() => { ensureStyles(); }, []);
@@ -133,40 +210,80 @@
       const wsSnap = useWfWorkspaces();
       const queued = wfQueuedJobs(jobs);
       const workspaceLabel = (id) => {
-        const ws = (wsSnap.items || []).find((w) => w && w.workspaceId === id);
+        const ws = wfFindWorkspaceById(wsSnap, id);
         return ws ? wfWorkspaceLabel(ws) : '';
       };
+      const flow = wfQueueFlowLayout(wfQueueFlowGraph(wfSortJobsNewestFirst(jobs), sessionsSnap, wsSnap), {
+        workspaceOrder: (wsSnap.items || []).map((w) => w && w.workspaceId),
+        workspaceLabel,
+        unknownLabel: en ? 'Unassigned' : '未归属',
+      });
+      const version = JSON.stringify(flow);
       const openTask = (job) => {
-        const target = job.sessionId || job.sourceSessionId || job.inheritSessionId;
-        if (target) { wfOpenSessionWithView(target, 'board', job.workspaceId); return; }
+        const target = wfJobAnchorSession(job, jobs, sessionsSnap, wsSnap);
+        if (target) {
+          wfOpenSessionWithView(target, 'board', job.workspaceId, job.status === 'waiting' ? { editJobId: job.id } : undefined);
+          return;
+        }
         wfNotify(en ? 'This task has no session yet.' : '这个任务还没有可打开的会话。');
       };
+      const chainJob = (job, kind) => {
+        const seed = wfJobChainSeed(job, kind, job.workspaceId, Date.now());
+        if (!seed) return;
+        const target = wfJobAnchorSession(job, jobs, sessionsSnap, wsSnap);
+        if (!target) {
+          wfNotify(en ? 'This task has no session to open yet.' : '这个任务还没有可定位的会话。');
+          return;
+        }
+        wfOpenSessionWithView(target, 'board', job.workspaceId, { seed });
+      };
+      const openSession = (node) => {
+        const sessionId = String(node.sessionId || '');
+        const summary = sessionsSnap.byId ? sessionsSnap.byId[sessionId] : null;
+        if (!summary) {
+          wfNotify(en ? 'That session no longer exists.' : '这个会话已不存在。');
+          return;
+        }
+        const ws = wfFindWorkspaceForSession(wsSnap, sessionId, summary);
+        wfOpenSessionWithView(sessionId, 'board', ws ? ws.workspaceId : '');
+      };
+      const flowView = flow.nodes.length ? {
+        nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version,
+        renderNode: (node) => h(WfQueueCanvasNode, {
+          key: node.key, node, lang: en ? 'en' : 'zh', jobs, sessionsSnap,
+          workspaceLabel: workspaceLabel(node.workspaceId),
+          onOpenJob: openTask, onOpenSession: openSession, onChainJob: chainJob,
+        }),
+      } : null;
       return h('div', {
-        style: { height: '100%', overflow: 'auto', padding: '16px', boxSizing: 'border-box', color: C.text, background: C.base },
+        style: {
+          height: '100%', overflow: 'hidden', padding: '16px', boxSizing: 'border-box',
+          color: C.text, background: C.base, display: 'flex', flexDirection: 'column',
+        },
       },
-        h('div', { style: { ...WF_UI.title, marginBottom: '4px' } }, en ? 'Queued tasks' : '排队中的任务'),
-        h('div', { style: { ...WF_UI.hint, marginTop: 0, marginBottom: '14px' } },
-          en ? 'Tasks waiting to start or starting, across all workspaces. Click one to open its task board.'
-            : '所有工作区里正在等待或正在启动的任务。点一条打开它的任务板。'),
         h('div', {
-          className: 'dsh-wc-queue-list',
-          style: { paddingTop: queued.length ? '10px' : 0 },
-        }, queued.length
-          ? queued.map((job) => {
-            const status = wfJobStatusLabel(job.status, en);
-            return h('button', {
-              key: job.id, type: 'button', style: WF_UI.row,
-              title: wfJobPromptText(job, en),
-              onClick: () => openTask(job),
+          style: {
+            display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+            gap: '8px', marginBottom: '4px',
+          },
+        },
+          h('div', { style: WF_UI.title }, en ? 'Session task flow' : '会话任务流程'),
+          h('span', { style: { fontSize: '10px', color: C.dim, whiteSpace: 'nowrap' } },
+            (en ? queued.length + ' queued · ' : '排队中 ' + queued.length + ' · ')
+            + (en ? jobs.length + ' total' : '共 ' + jobs.length + ' 个任务')),
+        ),
+        h('div', { style: { ...WF_UI.hint, marginTop: 0, marginBottom: '14px' } },
+          en
+            ? 'All session tasks and their waits are shown. Each workspace is a lane; each connected chain or tree is its own vertical band, with branches side by side. Pan sideways for other workspaces. Click a task to locate its board, or a session to open it; waiting task nodes carry their actions.'
+            : '展示全部会话任务及其等待关系。每个工作区一列；每一组连通的链路/分叉是一条独立的竖向流程，分叉并排。横向平移可看到其他工作区。点任务定位到对应任务板，点会话进入该会话；等待中的任务节点还带有操作按钮。'),
+        flowView
+          ? h('div', {
+            style: {
+              flex: '1 1 auto', minHeight: 0, position: 'relative', overflow: 'hidden',
+              border: '1px solid ' + C.border, borderRadius: '12px',
+              background: C.base,
             },
-              h('span', { style: WF_UI.jobSeq }, wfJobSeq(job)),
-              h('span', { style: { ...WF_UI.badgeOn, flex: '0 0 auto' } }, status),
-              h('span', { style: WF_UI.rowTitle }, wfJobPromptShort(wfJobPromptText(job, en), 48)),
-              h('span', { style: WF_UI.rowMeta },
-                [workspaceLabel(job.workspaceId), wfJobSessionLabel(job, queued, sessionsSnap, en),
-                  wfJobRelationLabel(job, queued, sessionsSnap, en)].filter(Boolean).join(' · ')),
-            );
-          })
-          : h('div', { style: WF_UI.empty }, en ? 'Nothing queued right now.' : '当前没有排队中的任务。')),
+          }, h(CanvasBoundary, null, h(WorkflowCanvas, { sessionId: '', flowView })))
+          : h('div', { style: WF_UI.empty }, en ? 'No session tasks yet.' : '还没有会话任务。'),
       );
     }
