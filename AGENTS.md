@@ -23,6 +23,7 @@ This is an independent project deeply customized from [@Wasabi2575](https://gith
 - `lib/delivery.js` — Terminal-Lead delivery reconciliation: `pending` marker → root `turn/end.reason` outcome (`delivered` / `aborted` / `failed` / `incomplete` / `empty` / `unknown`), startup recovery from the persisted log, and summary total / terminal-Lead duration extension using `turn/end.time` (single-flight guarded).
 - `src/client/12-workspace-utils.js` — Pure shared helpers for the session-job shell: service resolution, formatting, session/workspace lookup, job labels.
 - `src/client/12b-workspace-model-utils.js` — Pure shared model helpers: selection normalization, catalog fetch/cache, model entry/effort lookup, provider ordering/naming, and applying a task model via `remote.session.selectModel`.
+- `src/client/12c-workspace-flow-utils.js` — Pure shared task-flow helpers: queue-flow graph construction, lane/band layout, and queue node display facts.
 - `src/client/13-workspace-attachments.js` — Task attachment bytes in IndexedDB plus upload-parts assembly.
 - `src/client/14-workspace-jobs.js` — Session-job localStorage store, dependency judgment and the cross-tab scheduler (Web Locks + idle polling).
 - `src/client/14b-workspace-job-watch.js` — Session-task outcome tracking: retain the target session's event window, match the task prompt by `requestId`, settle from its `turn/end`, and reconcile pre-existing `launched` records.

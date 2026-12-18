@@ -36,7 +36,7 @@ Once enabled, open the **`Workflow`** tab in the right sidebar.
 
 Opening the **Workflow** tab in the right sidebar starts at a **workspace card wall** (workspace name, path, session count and running count).
 
-The DSH left sidebar foot (next to "Scheduled tasks") has a **Queued** button showing the live count of waiting/starting tasks; click it to list all queued tasks in the central panel and jump to any task's board. It shows "Queued" with no number when the count is zero.
+The DSH left sidebar foot (next to "Scheduled tasks") has a **Queued** button showing the live count of waiting/starting tasks; click it to open the **Session task flow** in the center. It reuses the workflow canvas to show all stored session tasks (including finished and started history). Each workspace gets its own lane, every connected chain or branch is its own vertical flow, and lanes sit side by side. Nodes are tasks or sessions, arrows show wait and queue-in links. Clicking a waiting task locates and opens its editor; clicking a session opens that session. Waiting task rows, cards and canvas nodes all offer the same three actions: **New task after it**, **Queue in its session**, and **Now**. The sidebar number still counts only queued/starting tasks, and the entry shows "Queued" with no number when that count is zero.
 
 - Click a workspace to open its **session list**. Archived sessions are hidden by default; switch between **Active**, **All**, and **Archived**. Waiting serial tasks are listed there too, and clicking one opens it for editing.
 - Click a session row to open its **Session tasks** panel. The **Canvas** button at the row's right opens that session's **Advanced canvas** (the original workflow graph).

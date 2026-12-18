@@ -143,7 +143,7 @@ sequenceDiagram
 Workflow 标签的主流程按“会话”而不是“节点”组织。这里要刻意区分两个目的：会话任务管“在哪个会话里干、和别的任务并行还是串行”，原工作流画布管“Lead / 子代理 / 条件 / 回环组成的多代理图”。UI 入口复用，语义不混用。
 
 
-1. **入口**：工作区卡片墙 → 工作区会话列表（默认隐藏已归档）→ 点会话进入「会话任务」；会话行右侧的「画布」与任务面板里的「高级画布」进入原来的工作流画布。原画布的节点、执行器和 Lead 语义保持不变，只是不再是主界面。每个会话头部右侧工具位还有插件快捷入口，点击直接打开/聚焦 Workflow 并锚定当前会话。左侧栏通过 `sidebar.panellist`（id `session-jobs`，order 12）注册「排队中」面板，和 `schedules` 同列；行尾数字用 `sidebar.panellist.trailing` 注册，内部 `useWfJobs()` 订阅任务 store，统计 `waiting + launching` 数量（>99 显示 `99+`，为 0 时不渲染）。中间主区域用 `main` keyed slot（同 id）列出所有排队任务，点任务走 `wfOpenSessionWithView` 打开对应会话的会话任务板。
+1. **入口**：工作区卡片墙 → 工作区会话列表（默认隐藏已归档）→ 点会话进入「会话任务」；会话行右侧的「画布」与任务面板里的「高级画布」进入原来的工作流画布。原画布的节点、执行器和 Lead 语义保持不变，只是不再是主界面。每个会话头部右侧工具位还有插件快捷入口，点击直接打开/聚焦 Workflow 并锚定当前会话。左侧栏通过 `sidebar.panellist`（id `session-jobs`，order 12）注册「排队中」面板，和 `schedules` 同列；行尾数字用 `sidebar.panellist.trailing` 注册，内部 `useWfJobs()` 订阅任务 store，统计 `waiting + launching` 数量（>99 显示 `99+`，为 0 时不渲染）。中间主区域用 `main` keyed slot（同 id）打开「会话任务流程」：复用 `WorkflowCanvas`，以 `flowView` 只读载入 `wfQueueFlowGraph` 收集的全部任务/会话及依赖（包括已完成、已启动历史），`wfQueueFlowLayout` 按工作区切列，并把每个连通链路/分叉单独排成一条竖向流程（`direction: 'tb'`），节点是任务或会话、箭头标出等待/排入关系；画布保留平移缩放并只读渲染这些连线，编辑控件与键盘快捷键隐藏或忽略。点等待中的任务会带 `editJobId` 定位到任务板并打开编辑器，点会话则打开该会话的会话任务板；等待中的画布节点复用同一组「接在后面新建」「在它的会话中排队」「立刻」操作。
 2. **任务数据**（localStorage `dsh-workflow-canvas:v1:session-jobs`）：
    - `sessionMode: new | inherit`（界面文案：`新会话` / `在 [目标] 中排队`）；排队目标可以是某个已有会话，也可以是前面某个任务（`inheritSessionId` / `inheritJobId`）。
    - `relation`：`now`（并行）、`afterSession`（等某个会话结束）、`afterTask`（等某个任务结束；`afterTaskId` 指向前面某个任务，含仍在等待的任务）。它与 `sessionMode` 相互独立：串行排队任务同时带等待目标和排队目标。旧版的 `afterJob` 只保留读取与迁移，不再作为新建入口；编辑旧记录时会转成 `afterTask` 或 `afterSession`。
@@ -152,6 +152,8 @@ Workflow 标签的主流程按“会话”而不是“节点”组织。这里�
    - 默认值：从会话进入任务面板时是 `等当前会话结束后` + `新会话`；工作区任务板是 `立即开始` + `新会话`（自动选中）。
    - `status: waiting | launching | launched | done | failed | cancelled`；每个任务有一个工作区内递增的序号 `seq`，供界面按 `#N` 引用；任务列表按 `seq` 倒序显示（最新在最前），不用往下滚就能看到最新任务。启动中的任务在 `sessions.create` 返回后立即记下目标 `sessionId`，所以卡片在提示发送完成前就能「打开会话」。
    - 任务发出提示时带上自己的 `requestId`，之后保留目标会话的事件窗口，按 `user/message.source.rpcId` 找到这条任务消息，再以它所在 `turn/end` 的原因结算：`completed` → `done`，`aborted` → `cancelled`，`error` / `blocked` / `max-tokens` / `interrupted` / `forked` → `failed`（带上具体原因）。同时保存 `promptSeq`、`turnNumber` 与 `endedAt`，刷新后可接着判断。没有 `requestId` 的旧 `launched` 记录在目标会话连续空闲 650ms 后补记为 `done`；会话已不存在则记为 `failed`。
+   - 等待目标按同一份会话目录判定：目录未就绪时一律继续等，目录就绪但等待的（或前置任务所属的）会话已被删除/归档时，视为该目标已经结束，不再卡在等待状态，任务经空闲确认后继续执行。任务本身仍在等待或启动中时不受此判断影响。
+   - 等待中的任务行和卡片在「接在后面新建」「在它的会话中排队」右侧提供 **立刻**：点击后把该任务的 `relation` 改回 `now` 并清空等待目标，保留执行会话（新会话或排队目标），下一次调度立即启动。若要排入的目标任务尚未启动，则只提示目标会话未准备好，不改任务记录。
    - 任务建出的新会话不能只在 Host 上挂进工作区，还必须在左侧工作区列表里看得见。`wfRefreshWorkspaceView` 把会话放进客户端工作区快照后，插件再对它调用 `uiWorkspace.pinSession` 和 `unpinSession`：左侧栏可能处于手动排序，每个工作区默认只显示前 5 个非空会话，其余藏在「展开其余 N 个会话」后面；后台新建的会话原本会被追加到手动顺序末尾。固定在 DSH 里是那个会重写手动顺序、把会话排到最前并立刻触发侧栏重绘的公开操作；随后取消固定只去掉 Host 的固定标记，保留这个位置。全程不切换当前会话。
    - 等待中的任务会出现在工作区**会话列表**的「等待中的任务」区（带等待标记），不提前创建 DSH 会话；点那一行或任务卡的等待卡片，输入区进入编辑态，保留任务 id/序号，可改内容、附件、会话来源与等待对象，保存后继续等待。依赖成环（如 A 等 B、B 等 A）会被拒绝。等待行和等待卡片还各提供「接在后面新建」与「在它的会话中排队」两个直接入口，分别预填 `afterTaskId` 和 `inheritJobId`，不用先去发现等待对象选择器；等待任务尚未创建会话，因此排队目标在它启动、拿到会话后才解析。
 3. **调度**：客户端定时扫描 `waiting` 任务。
