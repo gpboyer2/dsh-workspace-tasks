@@ -29,6 +29,7 @@
         sessionTitle: String(raw.sessionTitle || ''),
         seq: Number(raw.seq) || 0,
         lang: raw.lang === 'en' ? 'en' : 'zh',
+        model: wfNormalizeModelSelection(raw.model),
         status,
         error: String(raw.error || ''),
         createdAt: Number(raw.createdAt) || 0,
@@ -440,6 +441,7 @@
             const binding = await ref.ready;
             const face = binding && binding.session;
             if (!face || typeof face.prompt !== 'function') throw new Error('目标会话不可用');
+            if (job.model) await wfApplyTaskModel(job.model, targetId);
             const parts = await wfPromptPartsForJob(job, targetId);
             if (!parts.length) throw new Error('任务内容为空');
             const res = await face.prompt(parts, 'queue', undefined, requestId);
@@ -532,6 +534,7 @@
         afterSessionId: link.afterSessionId,
         afterSessionTitle: link.afterSessionTitle,
         sourceSessionId: String(input.sourceSessionId || ''),
+        model: wfNormalizeModelSelection(input.model),
         lang: input.lang === 'en' ? 'en' : 'zh',
         status: 'waiting',
         createdAt: Date.now(),
@@ -622,6 +625,7 @@
           afterTaskId,
           afterSessionId,
           afterSessionTitle: link.afterSessionTitle,
+          model: sessionMode === 'new' ? wfNormalizeModelSelection(data.model) : null,
           error: '',
         };
         if (removedIds.length) await wfDeleteAttachmentBlobs(removedIds).catch(() => {});

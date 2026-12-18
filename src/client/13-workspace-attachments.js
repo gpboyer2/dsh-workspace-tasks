@@ -21,6 +21,35 @@
       return kind === 'image' ? ('screenshot-' + Date.now() + '.png') : ('file-' + Date.now());
     }
 
+    /** 附件文件卡上的类型角标：取扩展名，最多四位。 */
+    function wfAttachmentBadge(name) {
+      const base = String(name || '').split(/[\\/]/).pop() || '';
+      const dot = base.lastIndexOf('.');
+      if (dot <= 0 || dot === base.length - 1) return 'FILE';
+      return base.slice(dot + 1).toUpperCase().slice(0, 4);
+    }
+
+    /** 拖拽数据是否携带文件（含 DSH 应用内文件拖拽令牌）。 */
+    function wfDragHasFiles(ev) {
+      const dt = ev && ev.dataTransfer;
+      if (!dt) return false;
+      if (dt.files && dt.files.length) return true;
+      try {
+        const types = Array.from(dt.types || []);
+        return types.indexOf('Files') >= 0 || types.indexOf('application/x-dsh-file') >= 0;
+      } catch (_e) { return false; }
+    }
+
+    /** 从 DSH 应用内文件拖拽数据还原文件；无令牌或服务不可用时返回 null。 */
+    function wfReadDshFileDrag(dt) {
+      try {
+        const types = dt && dt.types ? Array.from(dt.types) : [];
+        if (types.indexOf('application/x-dsh-file') < 0) return null;
+        const svc = wfGetService('fileDrag');
+        return svc && typeof svc.read === 'function' ? (svc.read(dt) || null) : null;
+      } catch (_e) { return null; }
+    }
+
     function wfNormalizeAttachmentMeta(raw) {
       if (!raw || typeof raw !== 'object' || !raw.id) return null;
       const mediaType = String(raw.mediaType || '');

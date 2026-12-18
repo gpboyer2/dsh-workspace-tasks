@@ -2563,6 +2563,32 @@ test('editing a waiting task keeps its identity, persists new fields, and reject
   assert.equal(stored.seq, 1);
 });
 
+test('editing a waiting task keeps a model choice only when it runs in a new session', async () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j1', seq: 1, workspaceId: 'w1', prompt: 'old text', sessionMode: 'new', relation: 'now', status: 'waiting', createdAt: 1 },
+  ])]]);
+  const c = loadClientTestExports(store);
+  const model = { provider: 'p', model: 'm', reasoningEffort: 'high' };
+  const queued = await c.wfUpdateWaitingJob('j1', {
+    prompt: 'queue in s1', sessionMode: 'inherit', inheritSessionId: 's1', relation: 'afterSession',
+    afterSessionId: 's1', model, lang: 'zh',
+  });
+  assert.equal(queued.sessionMode, 'inherit');
+  assert.equal(queued.model, null);
+  let stored = JSON.parse(store.get(key)).find((j) => j.id === 'j1');
+  assert.equal(stored.model, null);
+  const fresh = await c.wfUpdateWaitingJob('j1', {
+    prompt: 'fresh session', sessionMode: 'new', relation: 'afterSession', afterSessionId: 's1',
+    model, lang: 'zh',
+  });
+  assert.equal(fresh.model.provider, 'p');
+  assert.equal(fresh.model.model, 'm');
+  assert.equal(fresh.model.reasoningEffort, 'high');
+  stored = JSON.parse(store.get(key)).find((j) => j.id === 'j1');
+  assert.equal(stored.model.reasoningEffort, 'high');
+});
+
 test('workspace refresh resolves the existing workspace by path and skips unknown ids', async () => {
   const calls = [];
   const svc = {
@@ -2697,6 +2723,144 @@ test('task composer defaults to a new session and serial after the current sessi
   assert.equal(outside.relation, 'now');
   assert.equal(outside.afterSessionId, '');
   assert.equal(outside.inheritTarget, '');
+});
+
+test('task composer renders the DSH composer surface with plus/send controls and paste/drop target', () => {
+  const tree = client.WfJobComposer({
+    workspaceId: 'w1', anchorSessionId: 's1', anchorSessionTitle: 'S', lang: 'zh',
+    portal: null, seed: null, onSeedConsumed: null,
+  });
+  const seen = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    seen.push(node);
+    if (Array.isArray(node.children)) node.children.forEach(visit);
+  };
+  visit(tree);
+  const textarea = seen.find((el) => el.type === 'textarea');
+  assert.ok(textarea, 'textarea rendered');
+  assert.equal(textarea.props.className, 'dsh-wc-composer-input');
+  assert.equal(textarea.props.rows, 1);
+  const card = seen.find((el) => el.type === 'div' && el.props && el.props.className === 'dsh-wc-composer');
+  assert.ok(card, 'composer card rendered');
+  assert.equal(card.props['data-composer-card'], '', 'card is the drag/paste target');
+  assert.equal(typeof card.props.onPaste, 'function');
+  assert.equal(typeof card.props.onDrop, 'function');
+  const add = seen.find((el) => el.type === 'button' && el.props && el.props.className === 'dsh-wc-composer-add');
+  assert.ok(add, 'round plus button rendered');
+  const send = seen.find((el) => el.type === 'button' && el.props && el.props.className === 'dsh-wc-composer-primary');
+  assert.ok(send, 'round send button rendered');
+  assert.equal(add.props['aria-label'], '添加图片或文件');
+  assert.equal(send.props['aria-label'], '确认');
+  const fileInput = seen.find((el) => el.type === 'input' && el.props && el.props.type === 'file');
+  assert.ok(fileInput, 'hidden file input rendered');
+  assert.equal(fileInput.props.style.display, 'none');
+  const picker = seen.find((el) => el.type === client.WfTaskModelPicker);
+  assert.ok(picker, 'model picker wired into the composer toolbar');
+  const pickerTree = client.WfTaskModelPicker(picker.props);
+  const pickerSeen = [];
+  (function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    pickerSeen.push(node);
+    if (Array.isArray(node.children)) node.children.forEach(walk);
+  })(pickerTree);
+  const modelButton = pickerSeen.find((el) => el.type === 'button' && el.props && el.props.className === 'dsh-wc-model-trigger');
+  assert.ok(modelButton, 'model picker rendered for a new-session task');
+  assert.ok(!modelButton.props.disabled, 'model picker is enabled for a new-session task');
+});
+
+test('task model choice is stored for new sessions, dropped when queuing into a session, and survives normalization', () => {
+  const sel = { provider: 'p', model: 'm', reasoningEffort: 'high' };
+  assert.deepEqual({ ...client.wfNormalizeModelSelection(sel) }, sel);
+  assert.equal(client.wfNormalizeModelSelection({ provider: '', model: 'm' }), null);
+  assert.equal(client.wfNormalizeModelSelection(null), null);
+  const parallel = client.wfJobComposerInput({
+    workspaceId: 'w1', prompt: 'p', runMode: 'parallel', sessionMode: 'new', model: sel,
+  });
+  assert.equal(parallel.model.provider, 'p');
+  assert.equal(parallel.model.model, 'm');
+  assert.equal(parallel.model.reasoningEffort, 'high');
+  const inherit = client.wfJobComposerInput({
+    workspaceId: 'w1', prompt: 'p', runMode: 'serial', sessionMode: 'inherit',
+    inheritTarget: 'session:s1', relation: 'afterSession', afterSessionId: 's1', model: sel,
+  });
+  assert.equal(inherit.model, null);
+  const job = client.wfNormalizeJob({
+    id: 'j1', workspaceId: 'w1', prompt: 'p', status: 'waiting', model: sel,
+  });
+  assert.equal(job.model.provider, 'p');
+  assert.equal(job.model.model, 'm');
+  assert.equal(job.model.reasoningEffort, 'high');
+  const legacy = client.wfNormalizeJob({ id: 'j2', workspaceId: 'w1', prompt: 'p', status: 'waiting' });
+  assert.equal(legacy.model, null);
+});
+
+test('task composer shows a read-only follow-session model chip when queuing into a session', () => {
+  const tree = client.WfJobComposer({
+    workspaceId: 'w1', anchorSessionId: 's1', anchorSessionTitle: 'S', lang: 'zh',
+    portal: null,
+    seed: { sessionMode: 'inherit', inheritTarget: 'session:s2', relation: 'afterSession', afterSessionId: 's1' },
+    onSeedConsumed: null,
+  });
+  const seen = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    seen.push(node);
+    if (Array.isArray(node.children)) node.children.forEach(visit);
+  };
+  visit(tree);
+  const picker = seen.find((el) => el.type === client.WfTaskModelPicker);
+  assert.ok(picker, 'model picker wired into the composer toolbar');
+  const pickerTree = client.WfTaskModelPicker(picker.props);
+  const pickerSeen = [];
+  (function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    pickerSeen.push(node);
+    if (Array.isArray(node.children)) node.children.forEach(walk);
+  })(pickerTree);
+  const modelButton = pickerSeen.find((el) => el.type === 'button' && el.props && el.props.className === 'dsh-wc-model-trigger');
+  assert.ok(modelButton, 'model chip rendered for an inherit task');
+  assert.equal(modelButton.props.disabled, true, 'inherit task model chip is not editable');
+  const texts = pickerSeen.flatMap((el) => (Array.isArray(el.children) ? el.children : [])).filter((c) => typeof c === 'string');
+  assert.ok(texts.includes('跟随会话'), 'inherit chip explains where the model comes from');
+});
+
+test('model helpers resolve catalog entries, visible efforts, and provider labels', () => {
+  const groups = [
+    {
+      id: 'openai', name: 'OpenAI',
+      models: [{ id: 'gpt', name: 'GPT', reasoning: { efforts: [{ id: 'high', name: 'High' }], defaultEffort: 'high' } }],
+    },
+    {
+      id: 'deepseek-account', name: 'DeepSeek',
+      models: [{ id: 'ds', name: 'DeepSeek', reasoning: { efforts: [{ id: 'off' }, { id: 'high', name: 'High' }], defaultEffort: 'high' } }],
+    },
+  ];
+  const openaiEntry = client.wfModelEntry({ provider: 'openai', model: 'gpt' }, groups);
+  assert.equal(openaiEntry.modelName, 'GPT');
+  assert.equal(openaiEntry.defaultEffort, 'high');
+  assert.deepEqual(Array.from(client.wfModelEfforts(openaiEntry), (effort) => effort.id), ['high']);
+  const accountEntry = client.wfModelEntry({ provider: 'deepseek-account', model: 'ds' }, groups);
+  assert.deepEqual(Array.from(client.wfModelEfforts(accountEntry), (effort) => effort.id), ['high']);
+  assert.equal(client.wfModelEntry({ provider: 'missing', model: 'gpt' }, groups), null);
+  assert.equal(client.wfModelEntry(null, groups), null);
+  assert.equal(client.wfModelGroupName(groups[1], true), 'DeepSeek Account');
+  assert.equal(client.wfModelGroupName({ id: 'x', name: 'X' }, false), 'X');
+});
+
+test('attachment badge and drag helpers classify files outside the composer component', () => {
+  assert.equal(client.wfAttachmentBadge('report.final.pdf'), 'PDF');
+  assert.equal(client.wfAttachmentBadge('archive.tar.gz'), 'GZ');
+  assert.equal(client.wfAttachmentBadge('.env'), 'FILE');
+  assert.equal(client.wfAttachmentBadge('README'), 'FILE');
+  assert.equal(client.wfDragHasFiles({ dataTransfer: { types: ['application/x-dsh-file'], files: [] } }), true);
+  assert.equal(client.wfDragHasFiles({ dataTransfer: { types: ['Files'], files: [] } }), true);
+  assert.equal(client.wfDragHasFiles({ dataTransfer: { types: ['text/plain'], files: [] } }), false);
+  assert.equal(client.wfReadDshFileDrag({ types: ['text/plain'] }), null);
 });
 
 test('task lists sort newest first while composer option lists stay chronological', () => {

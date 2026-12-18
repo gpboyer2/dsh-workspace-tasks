@@ -185,6 +185,157 @@ window.__ModuleLoader__.load({
           '  animation: dsh-wc-list-top 5.2s ease-in-out infinite;',
           '}',
           '.dsh-wc-queue-entry:hover { background: var(--dsw-alias-interactive-bg-hover-solid); }',
+          // 任务输入框：沿用 DSH 官方输入框（InputBar）的设计令牌与几何尺寸，主题切换自动生效。
+          '.dsh-wc-composer {',
+          '  box-sizing: border-box; position: relative; display: flex; flex-direction: column;',
+          '  gap: 12px; width: 100%; padding-top: 8px;',
+          '  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);',
+          '  border-radius: var(--dsw-radius-panel); background: var(--dsw-specific-input-major);',
+          '  color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-soft);',
+          '  font-size: var(--dsh-content-font-size, 14px);',
+          '  line-height: calc(24px + var(--dsh-content-font-delta, 0px));',
+          '}',
+          '.dsh-wc-composer-drag { box-shadow: 0 0 0 2px var(--dsw-alias-state-business-primary), var(--dsw-elevation-soft); }',
+          '.dsh-wc-composer-rail {',
+          '  display: flex; align-items: stretch; gap: 10px; min-width: 0;',
+          '  padding: 2px 10px 0; margin-bottom: -6px;',
+          '  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;',
+          '}',
+          '.dsh-wc-composer-rail::-webkit-scrollbar { display: none; }',
+          '.dsh-wc-composer-rail-item { flex: none; height: 64px; }',
+          '.dsh-wc-composer-input {',
+          '  display: block; box-sizing: border-box; width: 100%;',
+          '  min-height: 36px; max-height: 336px; padding: 4px 14px 0;',
+          '  border: 0; outline: none; resize: none; background: transparent;',
+          '  color: var(--dsw-alias-label-primary); caret-color: var(--dsw-alias-state-business-primary);',
+          '  font-family: var(--dsw-font-family); font-size: inherit; line-height: inherit; overflow-y: auto;',
+          '}',
+          '.dsh-wc-composer-input::placeholder { color: var(--dsw-alias-label-caption); opacity: 1; }',
+          '.dsh-wc-composer-row {',
+          '  display: flex; align-items: center; justify-content: space-between;',
+          '  gap: 12px; padding: 4px 8px 8px; min-width: 0;',
+          '}',
+          '.dsh-wc-composer-tools, .dsh-wc-composer-trailing { display: flex; align-items: center; gap: 12px; min-width: 0; }',
+          '.dsh-wc-composer-trailing { flex: none; margin-left: auto; }',
+          '.dsh-wc-composer-add, .dsh-wc-composer-primary {',
+          '  display: grid; place-items: center; flex: none;',
+          '  width: 32px; height: 32px; padding: 0; border: none; border-radius: 999px; cursor: pointer;',
+          '}',
+          '.dsh-wc-composer-add { background: var(--dsw-specific-selector); color: var(--dsw-alias-label-primary); }',
+          '.dsh-wc-composer-add:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-solid); }',
+          '.dsh-wc-composer-add:disabled { opacity: 0.5; cursor: default; }',
+          '.dsh-wc-composer-primary {',
+          '  background: var(--dsw-alias-button-info-fill); color: var(--dsw-alias-label-on-color);',
+          '  transition: background-color 100ms ease;',
+          '}',
+          '.dsh-wc-composer-primary:hover:not(:disabled) { background: var(--dsw-alias-button-info-hover); }',
+          '.dsh-wc-composer-primary:disabled { opacity: 0.4; cursor: default; }',
+          '.dsh-wc-composer-primary[data-busy] { opacity: 1; cursor: progress; }',
+          '.dsh-wc-composer-spinner { animation: dsh-wc-composer-sending 800ms linear infinite; }',
+          '@keyframes dsh-wc-composer-sending { to { transform: rotate(360deg); } }',
+          '@media (prefers-reduced-motion: reduce) { .dsh-wc-composer-spinner { animation-duration: 2400ms; } }',
+          '.dsh-wc-composer-cancel {',
+          '  padding: 4px 6px; border: none; border-radius: var(--dsw-radius-sm);',
+          '  background: transparent; color: var(--dsw-alias-label-secondary);',
+          '  font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer;',
+          '}',
+          '.dsh-wc-composer-cancel:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }',
+          '.dsh-wc-composer-cancel:disabled { opacity: 0.5; cursor: default; }',
+          '.dsh-wc-composer-file {',
+          '  position: relative; display: inline-flex; align-items: center; gap: 10px;',
+          '  width: 240px; height: 64px; padding: 0 12px; box-sizing: border-box;',
+          '  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg);',
+          '  background: var(--dsw-specific-input-major, transparent); text-align: left;',
+          '}',
+          '.dsh-wc-composer-file-icon {',
+          '  display: inline-flex; align-items: center; justify-content: center; flex: none;',
+          '  width: 28px; height: 28px; box-sizing: border-box;',
+          '  border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px;',
+          '  color: var(--dsw-alias-label-tertiary); font-size: 8px; font-weight: 600; letter-spacing: 0.02em;',
+          '}',
+          '.dsh-wc-composer-file-body { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 8px 0; }',
+          '.dsh-wc-composer-file-name {',
+          '  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;',
+          '  color: var(--dsw-alias-label-primary); font-size: 14px; font-weight: 500; line-height: 22px;',
+          '}',
+          '.dsh-wc-composer-file-meta {',
+          '  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;',
+          '  color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 15px;',
+          '}',
+          '.dsh-wc-composer-image { position: relative; width: 64px; height: 64px; }',
+          '.dsh-wc-composer-thumb {',
+          '  display: block; width: 64px; height: 64px; padding: 0; overflow: hidden; box-sizing: border-box;',
+          '  border: 0.5px solid var(--dsw-alias-border-l2-darkmode-thin);',
+          '  border-radius: var(--dsw-radius-xl); background: var(--dsw-alias-interactive-bg-hover);',
+          '}',
+          '.dsh-wc-composer-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }',
+          '.dsh-wc-composer-remove {',
+          '  position: absolute; top: 6px; right: 6px; z-index: 1;',
+          '  display: grid; place-items: center; width: 18px; height: 18px; padding: 0;',
+          '  border: none; border-radius: 999px; cursor: pointer; line-height: 1; font-size: 12px;',
+          '  background: var(--dsw-alias-button-contrast-fill); color: var(--dsw-alias-label-primary-inverted);',
+          '  opacity: 0; transition: opacity 0.2s ease-in-out;',
+          '}',
+          '.dsh-wc-composer-remove-image { top: 4px; right: 4px; }',
+          '.dsh-wc-composer-file:hover .dsh-wc-composer-remove,',
+          '.dsh-wc-composer-image:hover .dsh-wc-composer-remove,',
+          '.dsh-wc-composer-remove:focus-visible { opacity: 1; }',
+          '@media (hover: none), (pointer: coarse) { .dsh-wc-composer-remove { opacity: 1; } }',
+          '@media (prefers-reduced-motion: reduce) { .dsh-wc-composer-remove { transition: none; } }',
+          // 任务输入框的模型座：触发片样式与官方 composer 的模型按钮一致。
+          '.dsh-wc-model-trigger {',
+          '  display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 180px;',
+          '  flex: 0 1 auto; height: 28px; padding: 0 4px 0 8px; border: none;',
+          '  border-radius: var(--dsw-radius-sm); outline: none; background: transparent;',
+          '  color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px;',
+          '  font-weight: 400; cursor: pointer;',
+          '}',
+          '@media (hover: hover) { .dsh-wc-model-trigger:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } }',
+          '.dsh-wc-model-trigger:focus-visible:not(:disabled) {',
+          '  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));',
+          '}',
+          '.dsh-wc-model-trigger:disabled { color: var(--dsw-alias-label-dimmed, var(--dsw-alias-label-tertiary)); cursor: default; }',
+          '.dsh-wc-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+          '.dsh-wc-model-effort-label {',
+          '  flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
+          '  color: var(--dsw-alias-label-caption);',
+          '}',
+          '.dsh-wc-model-chevron { flex: 0 0 auto; color: var(--dsw-alias-label-caption); font-size: 9px; line-height: 1; }',
+          '.dsh-wc-model-menu {',
+          '  box-sizing: border-box; display: flex; flex-direction: column; padding: 4px; outline: none;',
+          '  border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-specific-menu);',
+          '  box-shadow: var(--dsw-elevation-prominent); color: var(--dsw-alias-label-primary);',
+          '  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);',
+          '  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);',
+          '  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);',
+          '}',
+          '.dsh-wc-model-group {',
+          '  flex: 0 0 auto; padding: 6px 8px; font-size: 12px; line-height: 18px;',
+          '  color: var(--dsw-alias-label-tertiary);',
+          '}',
+          '.dsh-wc-model-option {',
+          '  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px;',
+          '  padding: 5px 7px; border: none; border-radius: var(--dsw-radius-md); outline: none;',
+          '  background: transparent; color: inherit; text-align: left; cursor: pointer;',
+          '  font-size: 13px; line-height: 20px;',
+          '}',
+          '.dsh-wc-model-option:hover, .dsh-wc-model-option:focus-visible { background: var(--dsw-alias-interactive-bg-hover); }',
+          '.dsh-wc-model-option-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }',
+          '.dsh-wc-model-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+          '.dsh-wc-model-option-meta { color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 15px; }',
+          '.dsh-wc-model-check { flex: 0 0 auto; color: var(--dsw-alias-state-business-primary); font-size: 12px; }',
+          '.dsh-wc-model-empty { padding: 10px 8px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; text-align: center; }',
+          '.dsh-wc-model-effort-section {',
+          '  flex: 0 0 auto; margin-top: 3px; padding-top: 3px;',
+          '  border-top: 1px solid var(--dsw-alias-border-l2);',
+          '}',
+          '.dsh-wc-model-effort {',
+          '  padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px;',
+          '  background: transparent; color: var(--dsw-alias-label-secondary);',
+          '  font-size: 12px; line-height: 16px; cursor: pointer;',
+          '}',
+          '.dsh-wc-model-effort:hover { background: var(--dsw-alias-interactive-bg-hover); }',
+          '.dsh-wc-model-effort-on { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }',
         ].join('\n');
         const existing = document.getElementById(STYLE_ID);
         if (existing) {
@@ -4049,6 +4200,14 @@ window.__ModuleLoader__.load({
 
     let wfPanelIntent = null;
 
+    let wfRadioInstanceSeq = 0;
+
+    /** Unique radio-group name prefix per mounted composer instance. */
+    function wfRadioGroupPrefix() {
+      wfRadioInstanceSeq += 1;
+      return 'wf-radio-' + wfRadioInstanceSeq + '-' + Date.now().toString(36);
+    }
+
     function wfErrText(err) {
       return String((err && err.message) || err || 'unknown error');
     }
@@ -4093,6 +4252,15 @@ window.__ModuleLoader__.load({
         }
       } catch (_e) { /* optional service */ }
       return null;
+    }
+
+    /** Resolve an optional Remote namespace with the hostCtx.remote fallback. */
+    function wfGetRemoteNamespace(name) {
+      const svc = wfGetService('remote.' + name);
+      if (svc) return svc;
+      try {
+        return (hostCtx && hostCtx.remote && hostCtx.remote[name]) || null;
+      } catch (_e) { return null; }
     }
 
     function wfGetSessionsSvc() {
@@ -4467,6 +4635,7 @@ window.__ModuleLoader__.load({
         prompt: f.prompt,
         attachments: Array.isArray(f.attachments) ? f.attachments : [],
         ...link,
+        model: sessionMode === 'new' ? wfNormalizeModelSelection(f.model) : null,
         lang: f.lang === 'en' ? 'en' : 'zh',
         sourceSessionId: String(f.sourceSessionId || ''),
       };
@@ -4547,6 +4716,118 @@ window.__ModuleLoader__.load({
       }
       return en ? 'Parallel · start now' : '并行 · 立即开始';
     }
+// ---- src/client/12b-workspace-model-utils.js ----
+    /** @file 会话任务的模型能力公共工具。 */
+
+    // 官方 composer 的模型座策略：DeepSeek 自家路由的默认不是 off 时隐藏 off。
+    const WF_MODEL_OFF_HIDDEN_PROVIDERS = ['deepseek-account', 'deepseek-official'];
+
+    // DSH composer 的提供方排序：DeepSeek 自家路由优先，其余保持目录顺序。
+    const MODEL_PROVIDER_ORDER = ['deepseek-account', 'deepseek-official'];
+
+    let wfModelCatalogCache = { groups: [], defaultSelection: null, loaded: false, failed: false };
+
+    /** Keep the last usable catalog, but stop the picker from claiming it is still loading. */
+    function wfModelCatalogFailed() {
+      wfModelCatalogCache = { ...wfModelCatalogCache, loaded: true, failed: true };
+      return wfModelCatalogCache;
+    }
+
+    /** Normalize an optional per-task model choice ({ provider, model, reasoningEffort? }). */
+    function wfNormalizeModelSelection(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const provider = String(raw.provider || '').trim();
+      const model = String(raw.model || '').trim();
+      if (!provider || !model) return null;
+      const reasoningEffort = raw.reasoningEffort === undefined || raw.reasoningEffort === null
+        ? ''
+        : String(raw.reasoningEffort).trim();
+      return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model };
+    }
+
+    /** Resolve one provider/model choice against the catalog groups. */
+    function wfModelEntry(selection, groups) {
+      if (!selection) return null;
+      const list = Array.isArray(groups) ? groups : [];
+      for (const group of list) {
+        if (!group || group.id !== selection.provider) continue;
+        for (const model of (Array.isArray(group.models) ? group.models : [])) {
+          if (!model || model.id !== selection.model) continue;
+          const reasoning = model.reasoning || {};
+          return {
+            provider: group.id,
+            providerName: group.name || group.id,
+            model: model.id,
+            modelName: model.name || model.id,
+            efforts: Array.isArray(reasoning.efforts) ? reasoning.efforts : [],
+            defaultEffort: reasoning.defaultEffort || '',
+          };
+        }
+      }
+      return null;
+    }
+
+    /** Visible reasoning efforts for one model entry (official DeepSeek off policy). */
+    function wfModelEfforts(entry) {
+      if (!entry) return [];
+      const hidesOff = WF_MODEL_OFF_HIDDEN_PROVIDERS.indexOf(entry.provider) >= 0 && entry.defaultEffort !== 'off';
+      return entry.efforts.filter((effort) => effort && effort.id && !(hidesOff && effort.id === 'off'));
+    }
+
+    /** Provider heading copy matching DSH's model menu. */
+    function wfModelGroupName(group, en) {
+      if (group && group.id === 'deepseek-account') return en ? 'DeepSeek Account' : 'DeepSeek 账号';
+      return (group && (group.name || group.id)) || '';
+    }
+
+    const orderModelGroups = (groups) => {
+      const list = Array.isArray(groups) ? groups.filter(Boolean) : [];
+      const rank = (group) => {
+        const i = MODEL_PROVIDER_ORDER.indexOf(group && group.id);
+        return i === -1 ? MODEL_PROVIDER_ORDER.length : i;
+      };
+      return list
+        .map((group, i) => ({ group, i }))
+        .sort((a, b) => rank(a.group) - rank(b.group) || a.i - b.i)
+        .map((entry) => entry.group);
+    };
+
+    const modelProviderName = (group, translate) => {
+      if (group && group.id === 'deepseek-account') return translate('providerAccount');
+      return (group && (group.name || group.id)) || '';
+    };
+
+    /** Fetch DSH's shared model catalog lazily; a missing host namespace fails quiet. */
+    function wfFetchModelCatalog() {
+      const modelsRemote = wfGetRemoteNamespace('models');
+      if (!modelsRemote || typeof modelsRemote.catalog !== 'function') return Promise.resolve(wfModelCatalogFailed());
+      return modelsRemote.catalog().then((res) => {
+        if (!res || !res.ok || !res.value) return wfModelCatalogFailed();
+        const value = res.value;
+        wfModelCatalogCache = {
+          groups: Array.isArray(value.groups) ? value.groups : [],
+          defaultSelection: wfNormalizeModelSelection(value.default || value.current),
+          loaded: true,
+          failed: false,
+        };
+        return wfModelCatalogCache;
+      }).catch(() => wfModelCatalogFailed());
+    }
+
+    /** Apply a task's chosen model to its target session before the prompt is queued. */
+    async function wfApplyTaskModel(selection, sessionId) {
+      const sel = wfNormalizeModelSelection(selection);
+      if (!sel) return;
+      const remoteSession = wfGetRemoteNamespace('session');
+      if (!remoteSession || typeof remoteSession.selectModel !== 'function') throw new Error('模型服务不可用');
+      const request = { sessionId, provider: sel.provider, model: sel.model };
+      if (sel.reasoningEffort) request.reasoningEffort = sel.reasoningEffort;
+      const res = await remoteSession.selectModel(request);
+      if (!res || res.ok !== true) {
+        const detail = res && res.error && (res.error.message || res.error.code);
+        throw new Error('模型切换失败' + (detail ? '：' + detail : ''));
+      }
+    }
 // ---- src/client/13-workspace-attachments.js ----
     /** @file 任务附件的 IndexedDB 存储与上传组装。 */
 
@@ -4569,6 +4850,35 @@ window.__ModuleLoader__.load({
       const name = String((file && file.name) || '').trim();
       if (name) return name;
       return kind === 'image' ? ('screenshot-' + Date.now() + '.png') : ('file-' + Date.now());
+    }
+
+    /** 附件文件卡上的类型角标：取扩展名，最多四位。 */
+    function wfAttachmentBadge(name) {
+      const base = String(name || '').split(/[\\/]/).pop() || '';
+      const dot = base.lastIndexOf('.');
+      if (dot <= 0 || dot === base.length - 1) return 'FILE';
+      return base.slice(dot + 1).toUpperCase().slice(0, 4);
+    }
+
+    /** 拖拽数据是否携带文件（含 DSH 应用内文件拖拽令牌）。 */
+    function wfDragHasFiles(ev) {
+      const dt = ev && ev.dataTransfer;
+      if (!dt) return false;
+      if (dt.files && dt.files.length) return true;
+      try {
+        const types = Array.from(dt.types || []);
+        return types.indexOf('Files') >= 0 || types.indexOf('application/x-dsh-file') >= 0;
+      } catch (_e) { return false; }
+    }
+
+    /** 从 DSH 应用内文件拖拽数据还原文件；无令牌或服务不可用时返回 null。 */
+    function wfReadDshFileDrag(dt) {
+      try {
+        const types = dt && dt.types ? Array.from(dt.types) : [];
+        if (types.indexOf('application/x-dsh-file') < 0) return null;
+        const svc = wfGetService('fileDrag');
+        return svc && typeof svc.read === 'function' ? (svc.read(dt) || null) : null;
+      } catch (_e) { return null; }
     }
 
     function wfNormalizeAttachmentMeta(raw) {
@@ -4805,6 +5115,7 @@ window.__ModuleLoader__.load({
         sessionTitle: String(raw.sessionTitle || ''),
         seq: Number(raw.seq) || 0,
         lang: raw.lang === 'en' ? 'en' : 'zh',
+        model: wfNormalizeModelSelection(raw.model),
         status,
         error: String(raw.error || ''),
         createdAt: Number(raw.createdAt) || 0,
@@ -5216,6 +5527,7 @@ window.__ModuleLoader__.load({
             const binding = await ref.ready;
             const face = binding && binding.session;
             if (!face || typeof face.prompt !== 'function') throw new Error('目标会话不可用');
+            if (job.model) await wfApplyTaskModel(job.model, targetId);
             const parts = await wfPromptPartsForJob(job, targetId);
             if (!parts.length) throw new Error('任务内容为空');
             const res = await face.prompt(parts, 'queue', undefined, requestId);
@@ -5308,6 +5620,7 @@ window.__ModuleLoader__.load({
         afterSessionId: link.afterSessionId,
         afterSessionTitle: link.afterSessionTitle,
         sourceSessionId: String(input.sourceSessionId || ''),
+        model: wfNormalizeModelSelection(input.model),
         lang: input.lang === 'en' ? 'en' : 'zh',
         status: 'waiting',
         createdAt: Date.now(),
@@ -5398,6 +5711,7 @@ window.__ModuleLoader__.load({
           afterTaskId,
           afterSessionId,
           afterSessionTitle: link.afterSessionTitle,
+          model: sessionMode === 'new' ? wfNormalizeModelSelection(data.model) : null,
           error: '',
         };
         if (removedIds.length) await wfDeleteAttachmentBlobs(removedIds).catch(() => {});
@@ -5982,25 +6296,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // DSH's composer orders DeepSeek's own routes first and keeps third-party
-    // providers in catalog order; the canvas menu mirrors that exactly.
-    const MODEL_PROVIDER_ORDER = ['deepseek-account', 'deepseek-official'];
-    const orderModelGroups = (groups) => {
-      const list = Array.isArray(groups) ? groups.filter(Boolean) : [];
-      const rank = (group) => {
-        const i = MODEL_PROVIDER_ORDER.indexOf(group && group.id);
-        return i === -1 ? MODEL_PROVIDER_ORDER.length : i;
-      };
-      return list
-        .map((group, i) => ({ group, i }))
-        .sort((a, b) => rank(a.group) - rank(b.group) || a.i - b.i)
-        .map((entry) => entry.group);
-    };
-    const modelProviderName = (group, translate) => {
-      if (group && group.id === 'deepseek-account') return translate('providerAccount');
-      return (group && (group.name || group.id)) || '';
-    };
-
     // === SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===
     function WorkflowCanvas(props) {
       const sessionId = props && props.sessionId;
@@ -6349,17 +6644,7 @@ window.__ModuleLoader__.load({
         // DSH 0.3: the catalog lives on the `models` Remote namespace;
         // `remote.session.modelCatalog()` was removed in 0.2.3-alpha.3.
         // Resolve lazily so a missing namespace never fails plugin load.
-        let modelsRemote = null;
-        try {
-          if (hostCtx && typeof hostCtx.get === 'function') {
-            modelsRemote = hostCtx.get('remote.models') || null;
-          }
-        } catch (_e) { /* service absent */ }
-        if (!modelsRemote) {
-          try {
-            modelsRemote = (hostCtx && hostCtx.remote && hostCtx.remote.models) || null;
-          } catch (_e) { /* proxy refuses unknown namespaces */ }
-        }
+        const modelsRemote = wfGetRemoteNamespace('models');
         if (!modelsRemote || typeof modelsRemote.catalog !== 'function') {
           if (isAlive()) setModelsLoading(false);
           return;
@@ -12371,7 +12656,6 @@ window.__ModuleLoader__.load({
       badgeOn: { fontSize: '9px', padding: '1px 5px', borderRadius: '999px', border: '1px solid ' + C.accent, color: C.accent, whiteSpace: 'nowrap' },
       section: { marginTop: '12px', borderTop: '1px solid ' + C.border, paddingTop: '10px' },
       sectionTitle: { fontSize: '11px', fontWeight: 600, marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' },
-      composer: { border: '1px solid ' + C.border, borderRadius: '10px', padding: '10px', background: C.raised, marginBottom: '10px' },
       composerTitle: { fontSize: '12px', fontWeight: 600, marginBottom: '3px' },
       jobCard: { padding: '9px 10px', border: '1px solid ' + C.border, borderRadius: '9px', marginBottom: '6px', background: C.elevated },
       jobHead: { display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '4px' },
@@ -12383,14 +12667,6 @@ window.__ModuleLoader__.load({
       backdrop: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px', boxSizing: 'border-box' },
       label: { display: 'block', fontSize: '11px', color: C.dim, margin: '9px 0 4px' },
       input: { width: '100%', boxSizing: 'border-box', padding: '7px 8px', borderRadius: '7px', border: '1px solid ' + C.border, background: C.base, color: C.text, fontSize: '12px', lineHeight: '18px', fontFamily: 'inherit' },
-      textarea: { width: '100%', boxSizing: 'border-box', minHeight: '144px', resize: 'vertical', padding: '7px 8px', borderRadius: '7px', border: '1px solid ' + C.border, background: C.base, color: C.text, fontSize: '12px', lineHeight: '18px', fontFamily: 'inherit' },
-      attachRail: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', marginTop: '6px' },
-      attachChip: { display: 'flex', alignItems: 'center', gap: '5px', maxWidth: '100%', boxSizing: 'border-box', padding: '4px 5px', border: '1px solid ' + C.border, borderRadius: '8px', background: C.elevated, fontSize: '10px' },
-      attachThumb: { width: '36px', height: '36px', display: 'block', objectFit: 'cover', flex: '0 0 auto', borderRadius: '6px', background: C.base },
-      attachIcon: { width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', borderRadius: '6px', border: '1px solid ' + C.border, background: C.base, color: C.dim, fontSize: '9px' },
-      attachName: { maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-      attachSize: { color: C.dim, fontSize: '9px', whiteSpace: 'nowrap' },
-      attachRemove: { border: 'none', background: 'transparent', color: C.dim, cursor: 'pointer', fontSize: '14px', lineHeight: '1', padding: '2px 3px' },
       radioRow: { display: 'flex', alignItems: 'flex-start', gap: '6px', margin: '5px 0', lineHeight: '17px' },
       hint: { fontSize: '10px', color: C.dim, lineHeight: '15px', marginTop: '5px' },
       toast: { position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)', zIndex: 9500, padding: '7px 12px', borderRadius: '999px', background: C.elevated, border: '1px solid ' + C.border, color: C.text, fontSize: '11px', boxShadow: '0 6px 20px rgba(0,0,0,0.35)', maxWidth: '88vw', textAlign: 'center' },
@@ -13163,13 +13439,6 @@ window.__ModuleLoader__.load({
 // ---- src/client/22-workspace-composer.js ----
     /** @file 会话任务输入组件。 */
 
-    let wfRadioInstanceSeq = 0;
-
-    function wfRadioGroupPrefix() {
-      wfRadioInstanceSeq += 1;
-      return 'wf-radio-' + wfRadioInstanceSeq + '-' + Date.now().toString(36);
-    }
-
     function WfWaitTargetPicker({ value, options, portal, onChange, disabled, placeholder, searchPlaceholder, noResultsText, unavailableText }) {
       const [open, setOpen] = useState(false);
       const [query, setQuery] = useState('');
@@ -13385,6 +13654,7 @@ window.__ModuleLoader__.load({
       const [afterSessionId, setAfterSessionId] = useState(initial.afterSessionId);
       const [afterTaskId, setAfterTaskId] = useState(initial.afterTaskId || '');
       const [prompt, setPrompt] = useState(editing ? (editJob.prompt || '') : '');
+      const [model, setModel] = useState(() => wfNormalizeModelSelection(editing ? editJob.model : null));
       const [err, setErr] = useState('');
       const [attachments, setAttachments] = useState([]);
       const [attachmentsLoading, setAttachmentsLoading] = useState(Boolean(editing && Array.isArray(editJob.attachments) && editJob.attachments.length));
@@ -13392,6 +13662,7 @@ window.__ModuleLoader__.load({
       const [dragOver, setDragOver] = useState(false);
       const [radioPrefix] = useState(wfRadioGroupPrefix);
       const fileInputRef = useRef(null);
+      const textareaRef = useRef(null);
       const submitRef = useRef(false);
       const dragDepthRef = useRef(0);
       const attachmentsRef = useRef(attachments);
@@ -13415,6 +13686,13 @@ window.__ModuleLoader__.load({
         }
         attachmentsRef.current = [];
       }, []);
+      // 输入框随内容增高，到达与官方输入框相同的 336px 上限后改为内部滚动。
+      useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(Math.max(el.scrollHeight, 36), 336) + 'px';
+      }, [prompt]);
       useEffect(() => {
         if (!editing) return undefined;
         const metas = Array.isArray(editJob.attachments) ? editJob.attachments.slice() : [];
@@ -13480,35 +13758,31 @@ window.__ModuleLoader__.load({
         const input = fileInputRef.current;
         if (input) input.click();
       };
-      const dragHasFiles = (ev) => {
-        const dt = ev && ev.dataTransfer;
-        if (!dt) return false;
-        if (dt.files && dt.files.length) return true;
-        try { return Array.from(dt.types || []).indexOf('Files') >= 0; } catch (_e) { return false; }
-      };
       const onDragEnter = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         dragDepthRef.current += 1;
         setDragOver(true);
       };
       const onDragOver = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
         if (!dragOver) setDragOver(true);
       };
       const onDragLeave = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
         if (dragDepthRef.current === 0) setDragOver(false);
       };
       const onDrop = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         dragDepthRef.current = 0;
         setDragOver(false);
-        const files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+        const dt = ev.dataTransfer;
+        const dshFile = wfReadDshFileDrag(dt);
+        const files = dshFile ? [dshFile] : (dt && dt.files ? Array.from(dt.files) : []);
         if (files.length) addDraftFiles(files);
       };
       const onPaste = (ev) => {
@@ -13524,8 +13798,10 @@ window.__ModuleLoader__.load({
           }
         }
         if (!files.length) return;
-        ev.preventDefault();
         addDraftFiles(files);
+        // 与官方输入框一致：剪贴板同时带文本时保留文本粘贴（让浏览器插入到光标处）。
+        const text = typeof dt.getData === 'function' ? dt.getData('text/plain') : '';
+        if (!text) ev.preventDefault();
       };
       const sessionSelectLabel = (s) => (s.isAnchor ? (en ? 'This session · ' : '本会话 · ') : (en ? 'Session · ' : '会话 · ')) + s.title + (s.archived ? (en ? ' · archived' : ' · 已归档') : '');
       const submit = async () => {
@@ -13542,6 +13818,7 @@ window.__ModuleLoader__.load({
             workspaceTitle: wfWorkspaceLabel(workspace),
             prompt: text,
             attachments,
+            model,
             runMode,
             lang: en ? 'en' : 'zh',
             sourceSessionId: anchorSessionId || '',
@@ -13568,6 +13845,7 @@ window.__ModuleLoader__.load({
             workspaceTitle: wfWorkspaceLabel(workspace),
             prompt: text,
             attachments,
+            model,
             runMode,
             sessionMode,
             relation: settledRelation,
@@ -13680,11 +13958,25 @@ window.__ModuleLoader__.load({
           search: [label, j.id, j.sessionId || '', jobSessionTitle, Number(j.seq) || ''].join(' '),
         });
       }
-      return h('div', {
-        style: { ...WF_UI.composer, borderColor: dragOver ? C.accent : C.border },
-        onDragEnter, onDragOver, onDragLeave, onDrop,
-        onPaste: (e) => { if (!busy && !attachmentsLoading) onPaste(e); },
-      },
+      const promptId = radioPrefix + '-prompt';
+      const sendLabel = busy
+        ? (editing ? (en ? 'Saving…' : '正在保存…') : (en ? 'Saving attachments…' : '正在保存附件…'))
+        : attachmentsLoading
+          ? (en ? 'Loading attachments…' : '正在加载附件…')
+          : (editing ? (en ? 'Save changes' : '保存修改') : (en ? 'Confirm' : '确认'));
+      const inheritsSession = runMode !== 'parallel' && sessionMode === 'inherit';
+      const plusIcon = h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true },
+        h('path', { d: 'M8 3v10M3 8h10', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }));
+      const sendIcon = busy
+        ? h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true, className: 'dsh-wc-composer-spinner' },
+          h('circle', { cx: 8, cy: 8, r: 6, fill: 'none', stroke: 'currentColor', strokeOpacity: '0.35', strokeWidth: 2 }),
+          h('path', { d: 'M8 2a6 6 0 0 1 6 6', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }))
+        : h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true },
+          h('path', {
+            d: 'M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z',
+            fill: 'currentColor',
+          }));
+      return h('div', { style: { marginBottom: '10px' } },
         h('div', { style: WF_UI.composerTitle },
           editing
             ? (en ? 'Edit waiting task ' : '编辑等待中的任务 ') + wfJobSeq(editJob)
@@ -13692,49 +13984,6 @@ window.__ModuleLoader__.load({
         h('div', { style: WF_UI.hint },
           en ? 'First choose when to start — immediately, or after a target finishes — then where it runs.'
             : '先选什么时候开始：立即开始，或等某个目标结束后；再选在哪个会话执行。',
-        ),
-        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '9px 0 4px' } },
-          h('label', { style: { ...WF_UI.label, margin: 0 } }, en ? 'What to do' : '任务内容'),
-          h('button', {
-            type: 'button', style: WF_UI.smallBtn, disabled: busy || attachmentsLoading,
-            title: en ? 'Attach images or files; you can also paste or drop them' : '添加图片或文件；也可以直接粘贴或拖入',
-            onClick: pickDraftFiles,
-          }, en ? '+ Attach' : '＋ 附件'),
-        ),
-        h('input', {
-          type: 'file', multiple: true, ref: fileInputRef, style: { display: 'none' }, disabled: busy || attachmentsLoading,
-          onChange: (e) => {
-            const files = e.target.files ? Array.from(e.target.files) : [];
-            addDraftFiles(files);
-            try { e.target.value = ''; } catch (_e) { /* ignore */ }
-          },
-        }),
-        h('textarea', {
-          style: WF_UI.textarea, value: prompt, disabled: busy,
-          placeholder: en ? 'Describe the task… (attachments only is fine)' : '写清楚这次要在会话里干什么…（也可以只发附件）',
-          onChange: (e) => { setPrompt(e.target.value); setErr(''); },
-        }),
-        attachments.length ? h('div', { style: WF_UI.attachRail },
-          attachments.map((att) => h('div', { key: att.id, style: WF_UI.attachChip },
-            att.kind === 'image' && att.previewUrl
-              ? h('img', { src: att.previewUrl, alt: att.name, style: WF_UI.attachThumb })
-              : h('span', { style: WF_UI.attachIcon }, att.kind === 'image' ? 'IMG' : 'FILE'),
-            h('span', { style: WF_UI.attachName, title: att.name }, att.name),
-            h('span', { style: WF_UI.attachSize }, wfFormatBytes(att.size)),
-            att.missing ? h('span', { style: { color: '#e5534b', fontSize: '9px' } }, en ? 'missing' : '已丢失') : null,
-            h('button', {
-              type: 'button', style: WF_UI.attachRemove, disabled: busy,
-              title: en ? 'Remove attachment' : '移除附件',
-              'aria-label': en ? 'Remove attachment' : '移除附件',
-              onClick: () => removeDraftAttachment(att.id),
-            }, '×'),
-          ))
-        ) : null,
-        h('div', { style: WF_UI.hint },
-          dragOver
-            ? (en ? 'Drop to attach…' : '松开即可添加附件…')
-            : (en ? 'Paste a screenshot (Ctrl/Cmd+V), drop files here, or use Attach. Attachments are sent with the task when it starts.'
-              : '可直接粘贴截图（Ctrl/Cmd+V）、把文件拖进来，或点「＋ 附件」。附件会在任务启动时一起发给目标会话。'),
         ),
         h('div', { style: WF_UI.label }, en ? 'Run mode' : '运行方式'),
         h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: chooseParallel },
@@ -13800,22 +14049,325 @@ window.__ModuleLoader__.load({
                 en ? (canInherit ? '' : ' (no session or task yet)') : ('中排队' + (canInherit ? '' : '（还没有可排队的会话或任务）'))),
             ),
           ),
-        err ? h('div', { style: { color: '#e5534b', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '10px' } },
-          editing ? h('button', {
-            type: 'button', disabled: busy, style: WF_UI.smallBtn,
-            onClick: () => { if (typeof onEditDone === 'function') onEditDone(); },
-          }, en ? 'Cancel edit' : '取消编辑') : null,
-          h('button', {
-            type: 'button', disabled: busy || attachmentsLoading,
-            style: { ...WF_UI.btn, borderColor: C.accent, color: C.accent, fontWeight: 600, opacity: (busy || attachmentsLoading) ? 0.6 : 1 },
-            onClick: submit,
-          }, busy
-            ? (editing ? (en ? 'Saving…' : '正在保存…') : (en ? 'Saving attachments…' : '正在保存附件…'))
-            : (attachmentsLoading
-              ? (en ? 'Loading attachments…' : '正在加载附件…')
-              : (editing ? (en ? 'Save changes' : '保存修改') : (en ? 'Confirm' : '确认')))),
+        h('label', { htmlFor: promptId, style: { ...WF_UI.label, marginBottom: '6px' } }, en ? 'What to do' : '任务内容'),
+        h('div', {
+          className: 'dsh-wc-composer' + (dragOver ? ' dsh-wc-composer-drag' : ''),
+          'data-composer-card': '',
+          onDragEnter, onDragOver, onDragLeave, onDrop,
+          onPaste: (e) => { if (!busy && !attachmentsLoading) onPaste(e); },
+        },
+          attachments.length ? h('div', {
+            className: 'dsh-wc-composer-rail', role: 'group',
+            'aria-label': en ? 'Task attachments' : '任务附件',
+          }, attachments.map((att) => {
+            const removeBtn = h('button', {
+              type: 'button',
+              className: 'dsh-wc-composer-remove' + (att.kind === 'image' && att.previewUrl ? ' dsh-wc-composer-remove-image' : ''),
+              disabled: busy,
+              title: en ? 'Remove attachment' : '移除附件',
+              'aria-label': en ? 'Remove attachment' : '移除附件',
+              onClick: () => removeDraftAttachment(att.id),
+            }, '×');
+            if (att.kind === 'image' && att.previewUrl) {
+              return h('div', { key: att.id, className: 'dsh-wc-composer-rail-item' },
+                h('div', { className: 'dsh-wc-composer-image' },
+                  h('div', { className: 'dsh-wc-composer-thumb', title: att.name }, h('img', { src: att.previewUrl, alt: att.name })),
+                  removeBtn));
+            }
+            return h('div', { key: att.id, className: 'dsh-wc-composer-rail-item' },
+              h('div', { className: 'dsh-wc-composer-file', title: att.name },
+                h('span', { className: 'dsh-wc-composer-file-icon', 'aria-hidden': true }, wfAttachmentBadge(att.name)),
+                h('span', { className: 'dsh-wc-composer-file-body' },
+                  h('span', { className: 'dsh-wc-composer-file-name' }, att.name),
+                  h('span', { className: 'dsh-wc-composer-file-meta' },
+                    (att.missing ? (en ? 'Missing · ' : '已丢失 · ') : '') + wfFormatBytes(att.size))),
+                removeBtn));
+          })) : null,
+          h('textarea', {
+            ref: textareaRef, id: promptId, className: 'dsh-wc-composer-input',
+            value: prompt, disabled: busy, rows: 1,
+            'aria-label': en ? 'What to do' : '任务内容',
+            placeholder: en ? 'Describe the task… (attachments only is fine)' : '写清楚这次要在会话里干什么…（也可以只发附件）',
+            onChange: (e) => { setPrompt(e.target.value); setErr(''); },
+          }),
+          h('div', { className: 'dsh-wc-composer-row' },
+            h('div', { className: 'dsh-wc-composer-tools' },
+              h('button', {
+                type: 'button', className: 'dsh-wc-composer-add',
+                disabled: busy || attachmentsLoading,
+                title: en ? 'Attach images or files; you can also paste or drop them' : '添加图片或文件；也可以直接粘贴或拖入',
+                'aria-label': en ? 'Attach images or files' : '添加图片或文件',
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: pickDraftFiles,
+              }, plusIcon),
+              h('input', {
+                type: 'file', multiple: true, ref: fileInputRef, style: { display: 'none' }, disabled: busy || attachmentsLoading,
+                onChange: (e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  addDraftFiles(files);
+                  try { e.target.value = ''; } catch (_e) { /* ignore */ }
+                },
+              }),
+            ),
+            h('div', { className: 'dsh-wc-composer-trailing' },
+              editing ? h('button', {
+                type: 'button', className: 'dsh-wc-composer-cancel', disabled: busy,
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: () => { if (typeof onEditDone === 'function') onEditDone(); },
+              }, en ? 'Cancel edit' : '取消编辑') : null,
+              h(WfTaskModelPicker, {
+                value: model, inherit: inheritsSession, lang: en ? 'en' : 'zh', portal,
+                onChange: (next) => { setModel(next); setErr(''); },
+                disabled: busy || attachmentsLoading,
+              }),
+              h('button', {
+                type: 'button', className: 'dsh-wc-composer-primary',
+                disabled: busy || attachmentsLoading,
+                'data-busy': busy ? '' : undefined,
+                'aria-label': sendLabel, title: sendLabel,
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: submit,
+              }, sendIcon),
+            ),
+          ),
         ),
+        h('div', { style: WF_UI.hint },
+          dragOver
+            ? (en ? 'Drop to attach…' : '松开即可添加附件…')
+            : (en ? 'Attachments upload when the task starts; paste, drop, or use the plus button to add them.'
+              : '直接粘贴截图、把文件拖进来，或点加号添加附件；附件会在任务启动时上传并随任务发出。'),
+        ),
+        err ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary, #e5534b)', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
+      );
+    }
+// ---- src/client/22b-workspace-model.js ----
+    /** @file 会话任务模型选择器组件。 */
+
+    /** Model chip for one task; inherit mode follows the target session's own model. */
+    function WfTaskModelPicker({ value, inherit, lang, portal, onChange, disabled }) {
+      const en = lang === 'en';
+      const [catalog, setCatalog] = useState(() => wfModelCatalogCache);
+      const [open, setOpen] = useState(false);
+      const [query, setQuery] = useState('');
+      const [pos, setPos] = useState(null);
+      const triggerRef = useRef(null);
+      const menuRef = useRef(null);
+      const searchRef = useRef(null);
+      const selected = wfNormalizeModelSelection(value);
+      const defaultSelection = wfNormalizeModelSelection(catalog.defaultSelection);
+      const effective = selected || (inherit ? null : defaultSelection);
+      const entry = wfModelEntry(effective, catalog.groups);
+      const orderedGroups = orderModelGroups(catalog.groups);
+      const catalogUnavailable = Boolean(catalog.failed) && orderedGroups.length === 0;
+      const label = selected
+        ? (entry ? entry.modelName : (selected.model || (en ? 'Select model' : '选择模型')))
+        : inherit
+          ? (en ? 'Follow session' : '跟随会话')
+          : (entry
+            ? entry.modelName
+            : (catalogUnavailable
+              ? (en ? 'Models unavailable' : '模型不可用')
+              : (catalog.loaded ? (en ? 'Select model' : '选择模型') : (en ? 'Loading models…' : '正在加载模型…'))));
+      const effortId = effective && effective.reasoningEffort
+        ? effective.reasoningEffort
+        : (entry ? entry.defaultEffort : '');
+      const effortHit = effortId && entry ? entry.efforts.find((effort) => effort.id === effortId) : null;
+      const effortLabel = effortHit ? (effortHit.name || effortHit.id) : (effortId || '');
+      let catalogModelCount = 0;
+      for (const group of orderedGroups) catalogModelCount += Array.isArray(group.models) ? group.models.length : 0;
+      const refresh = () => wfFetchModelCatalog().then((next) => { if (next) setCatalog(next); });
+      useEffect(() => {
+        let alive = true;
+        wfFetchModelCatalog().then((next) => { if (alive && next) setCatalog(next); });
+        return () => { alive = false; };
+      }, []);
+      const closeMenu = (refocus) => {
+        setOpen(false);
+        setQuery('');
+        if (refocus) {
+          setTimeout(() => {
+            const el = triggerRef.current;
+            if (el && typeof el.focus === 'function') el.focus();
+          }, 0);
+        }
+      };
+      const openMenu = () => {
+        if (disabled || inherit || catalogUnavailable || !triggerRef.current) return;
+        const rect = triggerRef.current.getBoundingClientRect();
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+        const width = Math.min(320, Math.max(220, vw - 16));
+        const left = Math.max(8, Math.min(rect.right - width, vw - width - 8));
+        const below = vh - rect.bottom - 8;
+        const above = rect.top - 8;
+        const placeAbove = below < 280 && above > below;
+        const maxHeight = Math.max(180, Math.min(380, placeAbove ? above : below));
+        setPos(placeAbove
+          ? { left, bottom: vh - rect.top + 4, width, maxHeight }
+          : { left, top: rect.bottom + 4, width, maxHeight });
+        setQuery('');
+        setOpen(true);
+        refresh();
+      };
+      useEffect(() => {
+        if (!open) return undefined;
+        const timer = setTimeout(() => {
+          if (catalogModelCount > 4) {
+            const el = searchRef.current;
+            if (el && typeof el.focus === 'function') el.focus();
+          }
+        }, 0);
+        return () => { clearTimeout(timer); };
+      }, [open]);
+      useEffect(() => {
+        if (!open) return undefined;
+        const closeOnResize = () => closeMenu(false);
+        const closeOnScroll = (ev) => {
+          const target = ev && ev.target;
+          if (menuRef.current && target && typeof menuRef.current.contains === 'function' && menuRef.current.contains(target)) return;
+          closeMenu(false);
+        };
+        window.addEventListener('resize', closeOnResize);
+        window.addEventListener('scroll', closeOnScroll, true);
+        return () => {
+          window.removeEventListener('resize', closeOnResize);
+          window.removeEventListener('scroll', closeOnScroll, true);
+        };
+      }, [open]);
+      const onMenuKeyDown = (ev) => {
+        if (wfIsComposingEvent(ev)) return;
+        ev.stopPropagation();
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeMenu(true);
+        }
+      };
+      const pick = (choice) => {
+        onChange(choice);
+        closeMenu(true);
+      };
+      const needle = String(query || '').trim().toLowerCase();
+      const filteredGroups = [];
+      for (const group of orderedGroups) {
+        const name = wfModelGroupName(group, en);
+        const models = (Array.isArray(group.models) ? group.models : []).filter((model) => {
+          if (!model || !model.id) return false;
+          if (!needle) return true;
+          return ((model.name || '') + ' ' + model.id + ' ' + name).toLowerCase().indexOf(needle) >= 0;
+        });
+        if (models.length) filteredGroups.push({ id: group.id, name, models });
+      }
+      const defaultEntry = wfModelEntry(defaultSelection, catalog.groups);
+      const effortOptions = entry ? wfModelEfforts(entry) : [];
+      const currentEffort = effortId || (entry ? entry.defaultEffort : '');
+      const menu = open && pos ? h(React.Fragment, null,
+        h('div', {
+          style: { position: 'fixed', inset: 0, zIndex: 8990, background: 'transparent' },
+          onMouseDown: () => closeMenu(false),
+        }),
+        h('div', {
+          ref: menuRef,
+          role: 'listbox',
+          'aria-label': en ? 'Task model' : '任务模型',
+          className: 'dsh-wc-model-menu',
+          style: {
+            position: 'fixed', left: pos.left + 'px', width: pos.width + 'px', zIndex: 9000,
+            ...(pos.top !== undefined ? { top: pos.top + 'px' } : {}),
+            ...(pos.bottom !== undefined ? { bottom: pos.bottom + 'px' } : {}),
+            maxHeight: pos.maxHeight + 'px',
+          },
+          onKeyDown: onMenuKeyDown,
+          onClick: (ev) => ev.stopPropagation(),
+        },
+          catalogModelCount > 4 ? h('div', { style: { flex: '0 0 auto', margin: '2px 0 3px' } },
+            h('input', {
+              ref: searchRef, type: 'search', value: query,
+              placeholder: en ? 'Search models…' : '搜索模型…',
+              'aria-label': en ? 'Search models' : '搜索模型',
+              onChange: (ev) => setQuery(ev.target.value),
+              style: {
+                width: '100%', boxSizing: 'border-box', padding: '5px 7px', border: 'none',
+                borderRadius: 'var(--dsw-radius-md)', background: 'transparent',
+                color: 'var(--dsw-alias-label-primary)', fontFamily: 'inherit',
+                fontSize: '12px', lineHeight: '18px', outline: 'none',
+              },
+            })) : null,
+          h('div', { style: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden' } },
+            h('button', {
+              type: 'button', role: 'option', 'aria-selected': selected ? 'false' : 'true',
+              className: 'dsh-wc-model-option',
+              onClick: () => pick(null),
+            },
+              h('span', { className: 'dsh-wc-model-option-copy' },
+                h('span', { className: 'dsh-wc-model-option-name' }, en ? 'Default model' : '默认模型'),
+                defaultEntry ? h('span', { className: 'dsh-wc-model-option-meta' }, defaultEntry.modelName) : null),
+              selected ? null : h('span', { className: 'dsh-wc-model-check', 'aria-hidden': true }, '✓')),
+            filteredGroups.length ? filteredGroups.map((group) => h(React.Fragment, { key: group.id },
+              h('div', { className: 'dsh-wc-model-group' }, group.name),
+              group.models.map((model) => {
+                const active = Boolean(selected && selected.provider === group.id && selected.model === model.id);
+                return h('button', {
+                  key: group.id + '::' + model.id, type: 'button', role: 'option',
+                  'aria-selected': active ? 'true' : 'false',
+                  className: 'dsh-wc-model-option',
+                  title: model.description || model.name || model.id,
+                  onClick: () => {
+                    const defaultEffort = model.reasoning && model.reasoning.defaultEffort;
+                    pick({
+                      provider: group.id, model: model.id,
+                      ...(defaultEffort ? { reasoningEffort: defaultEffort } : {}),
+                    });
+                  },
+                },
+                  h('span', { className: 'dsh-wc-model-option-copy' },
+                    h('span', { className: 'dsh-wc-model-option-name' }, model.name || model.id)),
+                  active ? h('span', { className: 'dsh-wc-model-check', 'aria-hidden': true }, '✓') : null);
+              }))) : h('div', { className: 'dsh-wc-model-empty' },
+                catalogModelCount === 0
+                  ? (catalogUnavailable
+                    ? (en ? 'Models unavailable.' : '模型不可用')
+                    : (catalog.loaded
+                      ? (en ? 'No models available.' : '暂无可用模型')
+                      : (en ? 'Loading models…' : '正在加载模型…')))
+                  : (en ? 'No matching models.' : '没有匹配的模型。'))),
+          effortOptions.length ? h('div', { className: 'dsh-wc-model-effort-section' },
+            h('div', { className: 'dsh-wc-model-group' }, en ? 'Effort' : '推理等级'),
+            h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '2px 4px 4px' } },
+              effortOptions.map((effort) => {
+                const on = currentEffort === effort.id;
+                return h('button', {
+                  key: effort.id, type: 'button', role: 'option',
+                  'aria-selected': on ? 'true' : 'false',
+                  className: 'dsh-wc-model-effort' + (on ? ' dsh-wc-model-effort-on' : ''),
+                  title: effort.description || effort.name || effort.id,
+                  onClick: () => {
+                    if (!entry) return;
+                    pick({ provider: entry.provider, model: entry.model, reasoningEffort: effort.id });
+                  },
+                }, effort.name || effort.id);
+              }))) : null,
+        )) : null;
+      const layered = menu && portal ? h(portal, null, menu) : menu;
+      const ariaLabel = selected && entry
+        ? (en ? 'Task model: ' + entry.modelName : '任务模型：' + entry.modelName)
+        : (en ? 'Choose the task model' : '选择任务模型');
+      return h(React.Fragment, null,
+        h('button', {
+          ref: triggerRef, type: 'button', className: 'dsh-wc-model-trigger',
+          disabled: disabled || inherit || catalogUnavailable,
+          'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false',
+          'aria-label': ariaLabel,
+          title: inherit
+            ? (en ? 'Model follows the target session; switch it in that session\'s composer' : '模型沿用目标会话当前的设置，可在目标会话的输入框里切换')
+            : catalogUnavailable
+              ? (en ? 'The model catalog is unavailable' : '模型目录不可用')
+              : (en ? 'Model for this task' : '这个任务使用的模型与推理等级'),
+          onClick: (ev) => { ev.stopPropagation(); if (open) closeMenu(false); else openMenu(); },
+        },
+          h('span', { className: 'dsh-wc-model-label' }, label),
+          effortLabel ? h('span', { className: 'dsh-wc-model-effort-label' }, effortLabel) : null,
+          h('span', { className: 'dsh-wc-model-chevron', 'aria-hidden': true }, '▾')),
+        layered,
       );
     }
 // ---- src/client/99-tail.js ----
@@ -13874,7 +14426,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, wfWorkspaceSessions, wfFindWorkspaceForSession, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobPromptShort, wfJobStatusLabel, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobPromptShort, wfJobStatusLabel, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });

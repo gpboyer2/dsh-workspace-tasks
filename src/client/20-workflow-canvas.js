@@ -33,25 +33,6 @@
       }
     }
 
-    // DSH's composer orders DeepSeek's own routes first and keeps third-party
-    // providers in catalog order; the canvas menu mirrors that exactly.
-    const MODEL_PROVIDER_ORDER = ['deepseek-account', 'deepseek-official'];
-    const orderModelGroups = (groups) => {
-      const list = Array.isArray(groups) ? groups.filter(Boolean) : [];
-      const rank = (group) => {
-        const i = MODEL_PROVIDER_ORDER.indexOf(group && group.id);
-        return i === -1 ? MODEL_PROVIDER_ORDER.length : i;
-      };
-      return list
-        .map((group, i) => ({ group, i }))
-        .sort((a, b) => rank(a.group) - rank(b.group) || a.i - b.i)
-        .map((entry) => entry.group);
-    };
-    const modelProviderName = (group, translate) => {
-      if (group && group.id === 'deepseek-account') return translate('providerAccount');
-      return (group && (group.name || group.id)) || '';
-    };
-
     // === SECTION: workflow-canvas — WorkflowCanvas component: refs, state, effects, handlers, render ===
     function WorkflowCanvas(props) {
       const sessionId = props && props.sessionId;
@@ -400,17 +381,7 @@
         // DSH 0.3: the catalog lives on the `models` Remote namespace;
         // `remote.session.modelCatalog()` was removed in 0.2.3-alpha.3.
         // Resolve lazily so a missing namespace never fails plugin load.
-        let modelsRemote = null;
-        try {
-          if (hostCtx && typeof hostCtx.get === 'function') {
-            modelsRemote = hostCtx.get('remote.models') || null;
-          }
-        } catch (_e) { /* service absent */ }
-        if (!modelsRemote) {
-          try {
-            modelsRemote = (hostCtx && hostCtx.remote && hostCtx.remote.models) || null;
-          } catch (_e) { /* proxy refuses unknown namespaces */ }
-        }
+        const modelsRemote = wfGetRemoteNamespace('models');
         if (!modelsRemote || typeof modelsRemote.catalog !== 'function') {
           if (isAlive()) setModelsLoading(false);
           return;

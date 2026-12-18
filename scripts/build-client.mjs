@@ -28,6 +28,7 @@ export const FRAGMENTS = [
   '10-plan.js',
   '11-storage.js',
   '12-workspace-utils.js',
+  '12b-workspace-model-utils.js',
   '13-workspace-attachments.js',
   '14-workspace-jobs.js',
   '14b-workspace-job-watch.js',
@@ -36,6 +37,7 @@ export const FRAGMENTS = [
   '21-workspace.js',
   '21b-workspace-queue-nav.js',
   '22-workspace-composer.js',
+  '22b-workspace-model.js',
   '99-tail.js',
 ];
 const HEADER =

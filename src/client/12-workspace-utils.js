@@ -8,6 +8,14 @@
 
     let wfPanelIntent = null;
 
+    let wfRadioInstanceSeq = 0;
+
+    /** Unique radio-group name prefix per mounted composer instance. */
+    function wfRadioGroupPrefix() {
+      wfRadioInstanceSeq += 1;
+      return 'wf-radio-' + wfRadioInstanceSeq + '-' + Date.now().toString(36);
+    }
+
     function wfErrText(err) {
       return String((err && err.message) || err || 'unknown error');
     }
@@ -52,6 +60,15 @@
         }
       } catch (_e) { /* optional service */ }
       return null;
+    }
+
+    /** Resolve an optional Remote namespace with the hostCtx.remote fallback. */
+    function wfGetRemoteNamespace(name) {
+      const svc = wfGetService('remote.' + name);
+      if (svc) return svc;
+      try {
+        return (hostCtx && hostCtx.remote && hostCtx.remote[name]) || null;
+      } catch (_e) { return null; }
     }
 
     function wfGetSessionsSvc() {
@@ -426,6 +443,7 @@
         prompt: f.prompt,
         attachments: Array.isArray(f.attachments) ? f.attachments : [],
         ...link,
+        model: sessionMode === 'new' ? wfNormalizeModelSelection(f.model) : null,
         lang: f.lang === 'en' ? 'en' : 'zh',
         sourceSessionId: String(f.sourceSessionId || ''),
       };

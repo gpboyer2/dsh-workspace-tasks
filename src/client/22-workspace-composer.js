@@ -1,12 +1,5 @@
     /** @file 会话任务输入组件。 */
 
-    let wfRadioInstanceSeq = 0;
-
-    function wfRadioGroupPrefix() {
-      wfRadioInstanceSeq += 1;
-      return 'wf-radio-' + wfRadioInstanceSeq + '-' + Date.now().toString(36);
-    }
-
     function WfWaitTargetPicker({ value, options, portal, onChange, disabled, placeholder, searchPlaceholder, noResultsText, unavailableText }) {
       const [open, setOpen] = useState(false);
       const [query, setQuery] = useState('');
@@ -222,6 +215,7 @@
       const [afterSessionId, setAfterSessionId] = useState(initial.afterSessionId);
       const [afterTaskId, setAfterTaskId] = useState(initial.afterTaskId || '');
       const [prompt, setPrompt] = useState(editing ? (editJob.prompt || '') : '');
+      const [model, setModel] = useState(() => wfNormalizeModelSelection(editing ? editJob.model : null));
       const [err, setErr] = useState('');
       const [attachments, setAttachments] = useState([]);
       const [attachmentsLoading, setAttachmentsLoading] = useState(Boolean(editing && Array.isArray(editJob.attachments) && editJob.attachments.length));
@@ -229,6 +223,7 @@
       const [dragOver, setDragOver] = useState(false);
       const [radioPrefix] = useState(wfRadioGroupPrefix);
       const fileInputRef = useRef(null);
+      const textareaRef = useRef(null);
       const submitRef = useRef(false);
       const dragDepthRef = useRef(0);
       const attachmentsRef = useRef(attachments);
@@ -252,6 +247,13 @@
         }
         attachmentsRef.current = [];
       }, []);
+      // 输入框随内容增高，到达与官方输入框相同的 336px 上限后改为内部滚动。
+      useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(Math.max(el.scrollHeight, 36), 336) + 'px';
+      }, [prompt]);
       useEffect(() => {
         if (!editing) return undefined;
         const metas = Array.isArray(editJob.attachments) ? editJob.attachments.slice() : [];
@@ -317,35 +319,31 @@
         const input = fileInputRef.current;
         if (input) input.click();
       };
-      const dragHasFiles = (ev) => {
-        const dt = ev && ev.dataTransfer;
-        if (!dt) return false;
-        if (dt.files && dt.files.length) return true;
-        try { return Array.from(dt.types || []).indexOf('Files') >= 0; } catch (_e) { return false; }
-      };
       const onDragEnter = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         dragDepthRef.current += 1;
         setDragOver(true);
       };
       const onDragOver = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
         if (!dragOver) setDragOver(true);
       };
       const onDragLeave = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
         if (dragDepthRef.current === 0) setDragOver(false);
       };
       const onDrop = (ev) => {
-        if (!dragHasFiles(ev)) return;
+        if (!wfDragHasFiles(ev)) return;
         ev.preventDefault();
         dragDepthRef.current = 0;
         setDragOver(false);
-        const files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+        const dt = ev.dataTransfer;
+        const dshFile = wfReadDshFileDrag(dt);
+        const files = dshFile ? [dshFile] : (dt && dt.files ? Array.from(dt.files) : []);
         if (files.length) addDraftFiles(files);
       };
       const onPaste = (ev) => {
@@ -361,8 +359,10 @@
           }
         }
         if (!files.length) return;
-        ev.preventDefault();
         addDraftFiles(files);
+        // 与官方输入框一致：剪贴板同时带文本时保留文本粘贴（让浏览器插入到光标处）。
+        const text = typeof dt.getData === 'function' ? dt.getData('text/plain') : '';
+        if (!text) ev.preventDefault();
       };
       const sessionSelectLabel = (s) => (s.isAnchor ? (en ? 'This session · ' : '本会话 · ') : (en ? 'Session · ' : '会话 · ')) + s.title + (s.archived ? (en ? ' · archived' : ' · 已归档') : '');
       const submit = async () => {
@@ -379,6 +379,7 @@
             workspaceTitle: wfWorkspaceLabel(workspace),
             prompt: text,
             attachments,
+            model,
             runMode,
             lang: en ? 'en' : 'zh',
             sourceSessionId: anchorSessionId || '',
@@ -405,6 +406,7 @@
             workspaceTitle: wfWorkspaceLabel(workspace),
             prompt: text,
             attachments,
+            model,
             runMode,
             sessionMode,
             relation: settledRelation,
@@ -517,11 +519,25 @@
           search: [label, j.id, j.sessionId || '', jobSessionTitle, Number(j.seq) || ''].join(' '),
         });
       }
-      return h('div', {
-        style: { ...WF_UI.composer, borderColor: dragOver ? C.accent : C.border },
-        onDragEnter, onDragOver, onDragLeave, onDrop,
-        onPaste: (e) => { if (!busy && !attachmentsLoading) onPaste(e); },
-      },
+      const promptId = radioPrefix + '-prompt';
+      const sendLabel = busy
+        ? (editing ? (en ? 'Saving…' : '正在保存…') : (en ? 'Saving attachments…' : '正在保存附件…'))
+        : attachmentsLoading
+          ? (en ? 'Loading attachments…' : '正在加载附件…')
+          : (editing ? (en ? 'Save changes' : '保存修改') : (en ? 'Confirm' : '确认'));
+      const inheritsSession = runMode !== 'parallel' && sessionMode === 'inherit';
+      const plusIcon = h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true },
+        h('path', { d: 'M8 3v10M3 8h10', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }));
+      const sendIcon = busy
+        ? h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true, className: 'dsh-wc-composer-spinner' },
+          h('circle', { cx: 8, cy: 8, r: 6, fill: 'none', stroke: 'currentColor', strokeOpacity: '0.35', strokeWidth: 2 }),
+          h('path', { d: 'M8 2a6 6 0 0 1 6 6', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }))
+        : h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true },
+          h('path', {
+            d: 'M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z',
+            fill: 'currentColor',
+          }));
+      return h('div', { style: { marginBottom: '10px' } },
         h('div', { style: WF_UI.composerTitle },
           editing
             ? (en ? 'Edit waiting task ' : '编辑等待中的任务 ') + wfJobSeq(editJob)
@@ -529,49 +545,6 @@
         h('div', { style: WF_UI.hint },
           en ? 'First choose when to start — immediately, or after a target finishes — then where it runs.'
             : '先选什么时候开始：立即开始，或等某个目标结束后；再选在哪个会话执行。',
-        ),
-        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '9px 0 4px' } },
-          h('label', { style: { ...WF_UI.label, margin: 0 } }, en ? 'What to do' : '任务内容'),
-          h('button', {
-            type: 'button', style: WF_UI.smallBtn, disabled: busy || attachmentsLoading,
-            title: en ? 'Attach images or files; you can also paste or drop them' : '添加图片或文件；也可以直接粘贴或拖入',
-            onClick: pickDraftFiles,
-          }, en ? '+ Attach' : '＋ 附件'),
-        ),
-        h('input', {
-          type: 'file', multiple: true, ref: fileInputRef, style: { display: 'none' }, disabled: busy || attachmentsLoading,
-          onChange: (e) => {
-            const files = e.target.files ? Array.from(e.target.files) : [];
-            addDraftFiles(files);
-            try { e.target.value = ''; } catch (_e) { /* ignore */ }
-          },
-        }),
-        h('textarea', {
-          style: WF_UI.textarea, value: prompt, disabled: busy,
-          placeholder: en ? 'Describe the task… (attachments only is fine)' : '写清楚这次要在会话里干什么…（也可以只发附件）',
-          onChange: (e) => { setPrompt(e.target.value); setErr(''); },
-        }),
-        attachments.length ? h('div', { style: WF_UI.attachRail },
-          attachments.map((att) => h('div', { key: att.id, style: WF_UI.attachChip },
-            att.kind === 'image' && att.previewUrl
-              ? h('img', { src: att.previewUrl, alt: att.name, style: WF_UI.attachThumb })
-              : h('span', { style: WF_UI.attachIcon }, att.kind === 'image' ? 'IMG' : 'FILE'),
-            h('span', { style: WF_UI.attachName, title: att.name }, att.name),
-            h('span', { style: WF_UI.attachSize }, wfFormatBytes(att.size)),
-            att.missing ? h('span', { style: { color: '#e5534b', fontSize: '9px' } }, en ? 'missing' : '已丢失') : null,
-            h('button', {
-              type: 'button', style: WF_UI.attachRemove, disabled: busy,
-              title: en ? 'Remove attachment' : '移除附件',
-              'aria-label': en ? 'Remove attachment' : '移除附件',
-              onClick: () => removeDraftAttachment(att.id),
-            }, '×'),
-          ))
-        ) : null,
-        h('div', { style: WF_UI.hint },
-          dragOver
-            ? (en ? 'Drop to attach…' : '松开即可添加附件…')
-            : (en ? 'Paste a screenshot (Ctrl/Cmd+V), drop files here, or use Attach. Attachments are sent with the task when it starts.'
-              : '可直接粘贴截图（Ctrl/Cmd+V）、把文件拖进来，或点「＋ 附件」。附件会在任务启动时一起发给目标会话。'),
         ),
         h('div', { style: WF_UI.label }, en ? 'Run mode' : '运行方式'),
         h('label', { style: { ...WF_UI.radioRow, cursor: 'pointer' }, onClick: chooseParallel },
@@ -637,21 +610,94 @@
                 en ? (canInherit ? '' : ' (no session or task yet)') : ('中排队' + (canInherit ? '' : '（还没有可排队的会话或任务）'))),
             ),
           ),
-        err ? h('div', { style: { color: '#e5534b', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '10px' } },
-          editing ? h('button', {
-            type: 'button', disabled: busy, style: WF_UI.smallBtn,
-            onClick: () => { if (typeof onEditDone === 'function') onEditDone(); },
-          }, en ? 'Cancel edit' : '取消编辑') : null,
-          h('button', {
-            type: 'button', disabled: busy || attachmentsLoading,
-            style: { ...WF_UI.btn, borderColor: C.accent, color: C.accent, fontWeight: 600, opacity: (busy || attachmentsLoading) ? 0.6 : 1 },
-            onClick: submit,
-          }, busy
-            ? (editing ? (en ? 'Saving…' : '正在保存…') : (en ? 'Saving attachments…' : '正在保存附件…'))
-            : (attachmentsLoading
-              ? (en ? 'Loading attachments…' : '正在加载附件…')
-              : (editing ? (en ? 'Save changes' : '保存修改') : (en ? 'Confirm' : '确认')))),
+        h('label', { htmlFor: promptId, style: { ...WF_UI.label, marginBottom: '6px' } }, en ? 'What to do' : '任务内容'),
+        h('div', {
+          className: 'dsh-wc-composer' + (dragOver ? ' dsh-wc-composer-drag' : ''),
+          'data-composer-card': '',
+          onDragEnter, onDragOver, onDragLeave, onDrop,
+          onPaste: (e) => { if (!busy && !attachmentsLoading) onPaste(e); },
+        },
+          attachments.length ? h('div', {
+            className: 'dsh-wc-composer-rail', role: 'group',
+            'aria-label': en ? 'Task attachments' : '任务附件',
+          }, attachments.map((att) => {
+            const removeBtn = h('button', {
+              type: 'button',
+              className: 'dsh-wc-composer-remove' + (att.kind === 'image' && att.previewUrl ? ' dsh-wc-composer-remove-image' : ''),
+              disabled: busy,
+              title: en ? 'Remove attachment' : '移除附件',
+              'aria-label': en ? 'Remove attachment' : '移除附件',
+              onClick: () => removeDraftAttachment(att.id),
+            }, '×');
+            if (att.kind === 'image' && att.previewUrl) {
+              return h('div', { key: att.id, className: 'dsh-wc-composer-rail-item' },
+                h('div', { className: 'dsh-wc-composer-image' },
+                  h('div', { className: 'dsh-wc-composer-thumb', title: att.name }, h('img', { src: att.previewUrl, alt: att.name })),
+                  removeBtn));
+            }
+            return h('div', { key: att.id, className: 'dsh-wc-composer-rail-item' },
+              h('div', { className: 'dsh-wc-composer-file', title: att.name },
+                h('span', { className: 'dsh-wc-composer-file-icon', 'aria-hidden': true }, wfAttachmentBadge(att.name)),
+                h('span', { className: 'dsh-wc-composer-file-body' },
+                  h('span', { className: 'dsh-wc-composer-file-name' }, att.name),
+                  h('span', { className: 'dsh-wc-composer-file-meta' },
+                    (att.missing ? (en ? 'Missing · ' : '已丢失 · ') : '') + wfFormatBytes(att.size))),
+                removeBtn));
+          })) : null,
+          h('textarea', {
+            ref: textareaRef, id: promptId, className: 'dsh-wc-composer-input',
+            value: prompt, disabled: busy, rows: 1,
+            'aria-label': en ? 'What to do' : '任务内容',
+            placeholder: en ? 'Describe the task… (attachments only is fine)' : '写清楚这次要在会话里干什么…（也可以只发附件）',
+            onChange: (e) => { setPrompt(e.target.value); setErr(''); },
+          }),
+          h('div', { className: 'dsh-wc-composer-row' },
+            h('div', { className: 'dsh-wc-composer-tools' },
+              h('button', {
+                type: 'button', className: 'dsh-wc-composer-add',
+                disabled: busy || attachmentsLoading,
+                title: en ? 'Attach images or files; you can also paste or drop them' : '添加图片或文件；也可以直接粘贴或拖入',
+                'aria-label': en ? 'Attach images or files' : '添加图片或文件',
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: pickDraftFiles,
+              }, plusIcon),
+              h('input', {
+                type: 'file', multiple: true, ref: fileInputRef, style: { display: 'none' }, disabled: busy || attachmentsLoading,
+                onChange: (e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  addDraftFiles(files);
+                  try { e.target.value = ''; } catch (_e) { /* ignore */ }
+                },
+              }),
+            ),
+            h('div', { className: 'dsh-wc-composer-trailing' },
+              editing ? h('button', {
+                type: 'button', className: 'dsh-wc-composer-cancel', disabled: busy,
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: () => { if (typeof onEditDone === 'function') onEditDone(); },
+              }, en ? 'Cancel edit' : '取消编辑') : null,
+              h(WfTaskModelPicker, {
+                value: model, inherit: inheritsSession, lang: en ? 'en' : 'zh', portal,
+                onChange: (next) => { setModel(next); setErr(''); },
+                disabled: busy || attachmentsLoading,
+              }),
+              h('button', {
+                type: 'button', className: 'dsh-wc-composer-primary',
+                disabled: busy || attachmentsLoading,
+                'data-busy': busy ? '' : undefined,
+                'aria-label': sendLabel, title: sendLabel,
+                onMouseDown: (e) => e.preventDefault(),
+                onClick: submit,
+              }, sendIcon),
+            ),
+          ),
         ),
+        h('div', { style: WF_UI.hint },
+          dragOver
+            ? (en ? 'Drop to attach…' : '松开即可添加附件…')
+            : (en ? 'Attachments upload when the task starts; paste, drop, or use the plus button to add them.'
+              : '直接粘贴截图、把文件拖进来，或点加号添加附件；附件会在任务启动时上传并随任务发出。'),
+        ),
+        err ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary, #e5534b)', fontSize: '11px', marginTop: '8px', whiteSpace: 'pre-wrap' } }, err) : null,
       );
     }
