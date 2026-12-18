@@ -8,12 +8,17 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Added
+
+- **Task model choice**: new-session tasks can pick a model and reasoning effort from DSH's shared catalog; the choice is saved with the task and applied to the new session when it starts. Tasks queued into an existing session keep that session's current model. DSH's session model selection also saves the choice as the default for future new sessions.
+- **DSH-style task composer**: the task input now uses DSH's composer surface — a round **+** attach button, an auto-growing textarea, a send control, and an attachment rail with file/image cards. It accepts DSH's in-app image drags as well as external file drops, and preserves pasted text when a screenshot is included.
+
 ### Changed
 
 - **Independent project**: the customized workspace-task work is now maintained as `dsh-workspace-tasks`, deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas). Thanks to the original author.
 - **Workspace session tasks** are the main flow; the original visual workflow canvas remains available as **Advanced canvas**, and existing legacy storage/tab identifiers are kept so saved tasks, attachments and preferences survive the rename.
 - **Docs & test cases**: business-line test-case CSVs now use Chinese names (the layout gate allows this exception), and the mechanism/detail docs describe the workspace-task main flow while keeping the advanced canvas and original-project credit.
-- **Session-task interactions**: the submit button now reads **Confirm**; the wait target is inline in the “Wait for [target] to finish” row and accepts this session or an earlier task; waiting serial tasks appear in the workspace session list, and clicking a waiting row or card edits content, attachments, session source and wait target in place while the task keeps waiting.
+- **Session-task interactions**: the submit control is now the composer's round send button (tooltip/aria-label **Confirm**); the wait target is inline in the “Wait for [target] to finish” row and accepts this session or an earlier task; waiting serial tasks appear in the workspace session list, and clicking a waiting row or card edits content, attachments, session source and wait target in place while the task keeps waiting.
 - **Session-header shortcut**: a plugin icon now sits among the session header's right-side utilities; clicking it opens/focuses Workflow and anchors the session-task panel to the current session, skipping the expand-sidebar-and-find-the-tab step.
 - **Wait-target picker**: the serial wait target is now a width-capped searchable combobox with name/id filtering and id-bearing options; its listbox is not clipped by the right sidebar.
 - **Trimmed option labels**: run mode now reads only `Start now` or `Wait for [target] to finish`, and the session source reads only `New session` or `in [target]`. The redundant “Parallel”, “Serial”, and “queue in an existing session” labels, the standalone picker rows, and the explanatory hint under the session-source choices are gone.
