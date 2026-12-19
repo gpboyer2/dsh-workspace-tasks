@@ -32,6 +32,7 @@ export const FRAGMENTS = [
   '12c-workspace-flow-utils.js',
   '13-workspace-attachments.js',
   '14-workspace-jobs.js',
+  '14a-workspace-job-store.js',
   '14b-workspace-job-watch.js',
   '15-workspace-hooks.js',
   '20-workflow-canvas.js',

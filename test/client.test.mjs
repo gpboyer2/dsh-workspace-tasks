@@ -3017,6 +3017,45 @@ test('a waiting task treats a missing target session as finished instead of wait
   assert.equal(c.wfJobWaitTarget(afterTask).id, 'j7');
 });
 
+test('a task view reconciles storage changes that arrive without a storage event', () => {
+  const key = 'dsh-workflow-canvas:v1:session-jobs';
+  const store = new Map([[key, JSON.stringify([
+    { id: 'j1', seq: 1, workspaceId: 'w1', prompt: 'first', sessionMode: 'new', relation: 'now', status: 'waiting' },
+  ])]]);
+  const reader = loadClientTestExports(store);
+  const writer = loadClientTestExports(store);
+  writer.wfPatchJob('j1', { status: 'done' });
+  assert.equal(JSON.parse(store.get(key))[0].status, 'done');
+  // A second plugin instance in the same document receives no storage event.
+  assert.equal(reader.wfFindJob('j1').status, 'waiting', 'stale reader keeps its old snapshot');
+  assert.equal(reader.wfReconcileJobsFromStorage(), true);
+  assert.equal(reader.wfFindJob('j1').status, 'done');
+  assert.equal(reader.wfReconcileJobsFromStorage(), false, 'unchanged storage is not reparsed repeatedly');
+  reader.wfRemoveJob('j1');
+  assert.ok(!JSON.parse(store.get(key)).some((j) => j.id === 'j1'), 'refreshed reader can remove the completed task');
+});
+
+test('deleted masks reconcile storage without an event and are not lost by a stale writer', () => {
+  const jobsKey = 'dsh-workflow-canvas:v1:session-jobs';
+  const tombstoneKey = 'dsh-workflow-canvas:v1:session-job-tombstones';
+  const store = new Map([[jobsKey, JSON.stringify([
+    { id: 'a', seq: 1, workspaceId: 'w1', prompt: 'A', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 'sA' },
+    { id: 'b', seq: 2, workspaceId: 'w1', prompt: 'B', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a', status: 'done', sessionId: 'sB' },
+    { id: 'c', seq: 3, workspaceId: 'w1', prompt: 'C', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'b', status: 'done', sessionId: 'sC' },
+    { id: 'd', seq: 4, workspaceId: 'w1', prompt: 'D', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 'sD' },
+  ])]]);
+  const reader = loadClientTestExports(store);
+  const stale = loadClientTestExports(store);
+  const writer = loadClientTestExports(store);
+  writer.wfRemoveJob('c');
+  assert.deepEqual(JSON.parse(store.get(tombstoneKey)).map((t) => t.id), ['c']);
+  assert.equal(reader.wfReconcileJobTombstonesFromStorage(), true);
+  assert.equal(reader.wfReconcileJobTombstonesFromStorage(), false);
+  stale.wfRemoveJob('d');
+  assert.deepEqual(JSON.parse(store.get(tombstoneKey)).map((t) => t.id), ['c'],
+    'a stale instance reconciles tombstones before writing the chain it changes');
+});
+
 test('the "now" action drops the wait target but refuses an unready queue destination', async () => {
   const key = 'dsh-workflow-canvas:v1:session-jobs';
   const store = new Map([[key, JSON.stringify([

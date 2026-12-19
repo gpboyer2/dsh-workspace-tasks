@@ -5564,7 +5564,7 @@ window.__ModuleLoader__.load({
       return parts;
     }
 // ---- src/client/14-workspace-jobs.js ----
-    /** @file 会话任务的本地存储、依赖判定与调度器。 */
+    /** @file 会话任务的依赖判定、调度器与业务编排。 */
 
     // ---------- reactive job store + notice store ----------
     function wfNormalizeJob(raw, options) {
@@ -5608,34 +5608,17 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function wfReadJobs() {
-      try {
-        const raw = window.localStorage.getItem(WF_JOBS_KEY);
-        if (!raw) return [];
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr)) return [];
-        return arr.map(wfNormalizeJob).filter(Boolean);
-      } catch (_e) { return []; }
-    }
-
-    /** Removed-task tombstones: kept only while their chain still has an active task. */
-    function wfReadJobTombstones() {
-      try {
-        const raw = window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY);
-        if (!raw) return [];
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr)) return [];
-        return arr.map((item) => {
-          const job = wfNormalizeJob(item, { allowEmpty: true });
-          const deletedAt = Number(item && item.deletedAt) || 0;
-          return job && deletedAt ? { ...job, deletedAt } : null;
-        }).filter(Boolean);
-      } catch (_e) { return []; }
-    }
-
     let wfJobs = wfReadJobs();
 
+    let wfJobsRaw = wfStoredJobsRaw();
+
+    if (wfJobsRaw === null) wfJobsRaw = '';
+
     let wfJobTombstones = wfReadJobTombstones();
+
+    let wfJobTombstonesRaw = wfStoredJobTombstonesRaw();
+
+    if (wfJobTombstonesRaw === null) wfJobTombstonesRaw = '';
 
     const wfJobSubs = new Set();
 
@@ -5646,37 +5629,6 @@ window.__ModuleLoader__.load({
     let wfNotice = null;
 
     let wfNoticeTimer = null;
-
-    function wfPersistJobs() {
-      try { window.localStorage.setItem(WF_JOBS_KEY, JSON.stringify(wfJobs)); } catch (_e) { /* storage unavailable */ }
-    }
-
-    function wfEmitJobs() {
-      wfPersistJobs();
-      for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-    }
-
-    function wfPersistJobTombstones() {
-      try { window.localStorage.setItem(WF_JOB_TOMBSTONES_KEY, JSON.stringify(wfJobTombstones)); } catch (_e) { /* storage unavailable */ }
-    }
-
-    function wfEmitJobTombstones() {
-      wfPersistJobTombstones();
-      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-    }
-
-    /** Drop tombstones whose whole chain no longer contains a live task. */
-    function wfPruneJobTombstones() {
-      if (!wfJobTombstones.length) return 0;
-      const flow = wfQueueFlowGraph(wfJobs, { byId: {} }, { items: [], archivedSessionIds: [] }, wfJobTombstones);
-      const keep = new Set(flow.nodes.filter((n) => n.deleted).map((n) => n.id));
-      const next = wfJobTombstones.filter((t) => keep.has(t.id));
-      const dropped = wfJobTombstones.length - next.length;
-      if (!dropped) return 0;
-      wfJobTombstones = next;
-      wfPersistJobTombstones();
-      return dropped;
-    }
 
     function wfNotify(text) {
       wfNotice = { id: Date.now() + Math.random(), text: String(text || '') };
@@ -5750,6 +5702,7 @@ window.__ModuleLoader__.load({
 
     function wfTrimJobs() {
       const MAX_FINISHED = 80;
+      wfReconcileJobTombstonesFromStorage();
       // `launched` means admitted but still running; trimming it would drop the record a
       // live watch needs in order to settle, leaving the task stuck and its chain starved.
       const isActive = (j) => j && (j.status === 'waiting' || j.status === 'launching' || j.status === 'launched');
@@ -5924,6 +5877,8 @@ window.__ModuleLoader__.load({
     function wfSchedulerTick() {
       if (!wfRunnerStarted) return;
       wfTickDueAt = 0;
+      wfReconcileJobsFromStorage();
+      wfReconcileJobTombstonesFromStorage();
       wfMigrateLegacyAfterJobJobs();
       wfSyncJobWatches();
       let pending = false;
@@ -5957,12 +5912,6 @@ window.__ModuleLoader__.load({
         wfTickDueAt = 0;
         wfSchedulerTick();
       }, Math.max(0, effective - now));
-    }
-
-    function wfReadStoredJob(id) {
-      try {
-        return wfReadJobs().find((j) => j && j.id === id) || null;
-      } catch (_e) { return null; }
     }
 
     const wfJobChains = new Map();
@@ -6085,6 +6034,8 @@ window.__ModuleLoader__.load({
       if (wfRunnerStarted) return;
       wfRunnerStarted = true;
       wfMigrateLegacyAfterJobJobs();
+      wfReconcileJobsFromStorage();
+      wfReconcileJobTombstonesFromStorage();
       let changed = false;
       wfJobs = wfJobs.map((j) => {
         if (j && j.status === 'launching' && (!j.startedAt || Date.now() - j.startedAt > 60000)) {
@@ -6101,19 +6052,11 @@ window.__ModuleLoader__.load({
         window.addEventListener('storage', (ev) => {
           if (!ev) return;
           if (ev.key === WF_JOB_TOMBSTONES_KEY) {
-            wfJobTombstones = wfReadJobTombstones();
-            for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+            wfReconcileJobTombstonesFromStorage();
             return;
           }
           if (ev.key !== WF_JOBS_KEY) return;
-          wfJobs = wfReadJobs();
-          for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-          try { wfSyncJobWatches(); } catch (_e) { /* optional */ }
-          for (const id of Array.from(wfJobIdleSince.keys())) {
-            const j = wfFindJob(id);
-            if (!j || j.status !== 'waiting') wfJobIdleSince.delete(id);
-          }
-          if (wfJobs.some((j) => j && (j.status === 'waiting' || j.status === 'launched'))) wfKickScheduler(50);
+          wfReconcileJobsFromStorage();
         });
       } catch (_e) { /* storage events unavailable */ }
       wfKickScheduler(50);
@@ -6133,6 +6076,7 @@ window.__ModuleLoader__.load({
       }
       const attachmentMeta = persisted.meta;
       const persistedIds = persisted.addedIds;
+      wfReconcileJobsFromStorage();
       const seq = wfJobs
         .filter((j) => j && j.workspaceId === workspaceId)
         .reduce((max, j) => Math.max(max, Number(j.seq) || 0), 0) + 1;
@@ -6195,6 +6139,7 @@ window.__ModuleLoader__.load({
     async function wfUpdateWaitingJob(id, input) {
       const data = input && typeof input === 'object' ? input : {};
       const result = await wfWithJobLock(id, async () => {
+        wfReconcileJobsFromStorage();
         const current = wfReadStoredJob(id) || wfFindJob(id);
         const lang = data.lang === 'en' || (current && current.lang === 'en') ? 'en' : 'zh';
         const say = (zh, enText) => (lang === 'en' ? enText : zh);
@@ -6258,6 +6203,7 @@ window.__ModuleLoader__.load({
     }
 
     function wfCancelJob(id) {
+      wfReconcileJobsFromStorage();
       const job = wfFindJob(id);
       if (!job || job.status !== 'waiting') return;
       wfJobIdleSince.delete(id);
@@ -6270,6 +6216,7 @@ window.__ModuleLoader__.load({
     /** Drop the wait target and start a waiting task on its next scheduler pass. */
     async function wfStartWaitingJobNow(id) {
       return wfWithJobLock(id, async () => {
+        wfReconcileJobsFromStorage();
         const job = wfReadStoredJob(id) || wfFindJob(id);
         if (!job || job.status !== 'waiting') return false;
         const en = job.lang === 'en';
@@ -6313,6 +6260,7 @@ window.__ModuleLoader__.load({
     }
 
     function wfRemoveJob(id) {
+      wfReconcileJobsFromStorage();
       const job = wfFindJob(id);
       if (!job) return;
       if (job.status === 'waiting' || job.status === 'launching') return;
@@ -6320,6 +6268,7 @@ window.__ModuleLoader__.load({
         wfNotify(job.lang === 'en' ? 'Another active task still depends on this one.' : '还有任务依赖它，不能移除。');
         return;
       }
+      wfReconcileJobTombstonesFromStorage();
       wfRetireJobs([job]);
       wfJobs = wfJobs.filter((j) => j && j.id !== id);
       wfPruneJobTombstones();
@@ -6328,6 +6277,7 @@ window.__ModuleLoader__.load({
     }
 
     function wfClearFinishedJobs(workspaceId) {
+      wfReconcileJobsFromStorage();
       const drop = new Set();
       for (const j of wfJobs) {
         if (!j || j.workspaceId !== workspaceId) continue;
@@ -6336,12 +6286,153 @@ window.__ModuleLoader__.load({
         drop.add(j.id);
       }
       if (!drop.size) return 0;
+      wfReconcileJobTombstonesFromStorage();
       wfRetireJobs(wfJobs.filter((j) => j && drop.has(j.id)));
       wfJobs = wfJobs.filter((j) => !drop.has(j.id));
       wfPruneJobTombstones();
       wfEmitJobTombstones();
       wfEmitJobs();
       return drop.size;
+    }
+// ---- src/client/14a-workspace-job-store.js ----
+    /** @file 会话任务存储：任务列表与墓碑的读取、持久化、原始值对账与订阅轮询。 */
+
+    /** Parse one stored task list; null means the stored text is not a task list. */
+    function wfParseJobs(raw) {
+      if (!raw) return [];
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return null;
+        return arr.map(wfNormalizeJob).filter(Boolean);
+      } catch (_e) { return null; }
+    }
+
+    function wfReadJobs() {
+      try { return wfParseJobs(window.localStorage.getItem(WF_JOBS_KEY)) || []; } catch (_e) { return []; }
+    }
+
+    function wfStoredJobsRaw() {
+      try { return window.localStorage.getItem(WF_JOBS_KEY) || ''; } catch (_e) { return null; }
+    }
+
+    function wfReadStoredJob(id) {
+      try {
+        return wfReadJobs().find((j) => j && j.id === id) || null;
+      } catch (_e) { return null; }
+    }
+
+    function wfPersistJobs() {
+      const raw = JSON.stringify(wfJobs);
+      try {
+        window.localStorage.setItem(WF_JOBS_KEY, raw);
+        wfJobsRaw = raw;
+      } catch (_e) { /* storage unavailable */ }
+    }
+
+    function wfEmitJobs() {
+      wfPersistJobs();
+      for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    /** Parse one stored tombstone list; null means the stored text is not a list. */
+    function wfParseJobTombstones(raw) {
+      if (!raw) return [];
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return null;
+        return arr.map((item) => {
+          const job = wfNormalizeJob(item, { allowEmpty: true });
+          const deletedAt = Number(item && item.deletedAt) || 0;
+          return job && deletedAt ? { ...job, deletedAt } : null;
+        }).filter(Boolean);
+      } catch (_e) { return null; }
+    }
+
+    /** Removed-task tombstones: kept only while their chain still has an active task. */
+    function wfReadJobTombstones() {
+      try { return wfParseJobTombstones(window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY)) || []; } catch (_e) { return []; }
+    }
+
+    function wfStoredJobTombstonesRaw() {
+      try { return window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY) || ''; } catch (_e) { return null; }
+    }
+
+    function wfPersistJobTombstones() {
+      const raw = JSON.stringify(wfJobTombstones);
+      try {
+        window.localStorage.setItem(WF_JOB_TOMBSTONES_KEY, raw);
+        wfJobTombstonesRaw = raw;
+      } catch (_e) { /* storage unavailable */ }
+    }
+
+    function wfEmitJobTombstones() {
+      wfPersistJobTombstones();
+      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+    }
+
+    /** Drop tombstones whose whole chain no longer contains a live task. */
+    function wfPruneJobTombstones() {
+      if (!wfJobTombstones.length) return 0;
+      const flow = wfQueueFlowGraph(wfJobs, { byId: {} }, { items: [], archivedSessionIds: [] }, wfJobTombstones);
+      const keep = new Set(flow.nodes.filter((n) => n.deleted).map((n) => n.id));
+      const next = wfJobTombstones.filter((t) => keep.has(t.id));
+      const dropped = wfJobTombstones.length - next.length;
+      if (!dropped) return 0;
+      wfJobTombstones = next;
+      wfPersistJobTombstones();
+      return dropped;
+    }
+
+    /** Adopt a task list rewritten in storage without an event reaching this document. */
+    function wfReconcileJobsFromStorage() {
+      const raw = wfStoredJobsRaw();
+      if (raw === null || raw === wfJobsRaw) return false;
+      const parsed = wfParseJobs(raw);
+      if (!parsed) return false;
+      wfJobsRaw = raw;
+      wfJobs = parsed;
+      for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+      try { wfSyncJobWatches(); } catch (_e) { /* optional */ }
+      for (const id of Array.from(wfJobIdleSince.keys())) {
+        const j = wfFindJob(id);
+        if (!j || j.status !== 'waiting') wfJobIdleSince.delete(id);
+      }
+      if (wfJobs.some((j) => j && (j.status === 'waiting' || j.status === 'launched'))) wfKickScheduler(50);
+      return true;
+    }
+
+    /** Adopt tombstone rewrites that arrived without a storage event. */
+    function wfReconcileJobTombstonesFromStorage() {
+      const raw = wfStoredJobTombstonesRaw();
+      if (raw === null || raw === wfJobTombstonesRaw) return false;
+      const parsed = wfParseJobTombstones(raw);
+      if (!parsed) return false;
+      wfJobTombstonesRaw = raw;
+      wfJobTombstones = parsed;
+      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+      return true;
+    }
+
+    const WF_JOB_SYNC_POLL_MS = 1200;
+
+    let wfJobSyncPoll = null;
+
+    function wfReconcileJobsTick() {
+      try {
+        wfReconcileJobsFromStorage();
+        wfReconcileJobTombstonesFromStorage();
+      } catch (_e) { /* ignore */ }
+    }
+
+    /** Start the shared fallback poll while a task UI is subscribed. */
+    function wfStartJobSyncPoll() {
+      if (!wfJobSyncPoll) wfJobSyncPoll = setInterval(wfReconcileJobsTick, WF_JOB_SYNC_POLL_MS);
+    }
+
+    function wfStopJobSyncPollIfIdle() {
+      if (!wfJobSyncPoll || wfJobSubs.size || wfJobTombstoneSubs.size) return;
+      clearInterval(wfJobSyncPoll);
+      wfJobSyncPoll = null;
     }
 // ---- src/client/14b-workspace-job-watch.js ----
     /** @file 会话任务回合结束的监听与状态结算。 */
@@ -6805,8 +6896,10 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const sync = () => setJobs(wfJobs.slice());
         wfJobSubs.add(sync);
+        wfReconcileJobsFromStorage();
         sync();
-        return () => { wfJobSubs.delete(sync); };
+        wfStartJobSyncPoll();
+        return () => { wfJobSubs.delete(sync); wfStopJobSyncPollIfIdle(); };
       }, []);
       return jobs;
     }
@@ -6816,8 +6909,10 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const sync = () => setTombstones(wfJobTombstones.slice());
         wfJobTombstoneSubs.add(sync);
+        wfReconcileJobTombstonesFromStorage();
         sync();
-        return () => { wfJobTombstoneSubs.delete(sync); };
+        wfStartJobSyncPoll();
+        return () => { wfJobTombstoneSubs.delete(sync); wfStopJobSyncPollIfIdle(); };
       }, []);
       return tombstones;
     }
@@ -15217,7 +15312,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });

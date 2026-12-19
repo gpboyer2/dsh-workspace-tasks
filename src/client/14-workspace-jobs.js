@@ -1,4 +1,4 @@
-    /** @file 会话任务的本地存储、依赖判定与调度器。 */
+    /** @file 会话任务的依赖判定、调度器与业务编排。 */
 
     // ---------- reactive job store + notice store ----------
     function wfNormalizeJob(raw, options) {
@@ -42,34 +42,17 @@
       };
     }
 
-    function wfReadJobs() {
-      try {
-        const raw = window.localStorage.getItem(WF_JOBS_KEY);
-        if (!raw) return [];
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr)) return [];
-        return arr.map(wfNormalizeJob).filter(Boolean);
-      } catch (_e) { return []; }
-    }
-
-    /** Removed-task tombstones: kept only while their chain still has an active task. */
-    function wfReadJobTombstones() {
-      try {
-        const raw = window.localStorage.getItem(WF_JOB_TOMBSTONES_KEY);
-        if (!raw) return [];
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr)) return [];
-        return arr.map((item) => {
-          const job = wfNormalizeJob(item, { allowEmpty: true });
-          const deletedAt = Number(item && item.deletedAt) || 0;
-          return job && deletedAt ? { ...job, deletedAt } : null;
-        }).filter(Boolean);
-      } catch (_e) { return []; }
-    }
-
     let wfJobs = wfReadJobs();
 
+    let wfJobsRaw = wfStoredJobsRaw();
+
+    if (wfJobsRaw === null) wfJobsRaw = '';
+
     let wfJobTombstones = wfReadJobTombstones();
+
+    let wfJobTombstonesRaw = wfStoredJobTombstonesRaw();
+
+    if (wfJobTombstonesRaw === null) wfJobTombstonesRaw = '';
 
     const wfJobSubs = new Set();
 
@@ -80,37 +63,6 @@
     let wfNotice = null;
 
     let wfNoticeTimer = null;
-
-    function wfPersistJobs() {
-      try { window.localStorage.setItem(WF_JOBS_KEY, JSON.stringify(wfJobs)); } catch (_e) { /* storage unavailable */ }
-    }
-
-    function wfEmitJobs() {
-      wfPersistJobs();
-      for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-    }
-
-    function wfPersistJobTombstones() {
-      try { window.localStorage.setItem(WF_JOB_TOMBSTONES_KEY, JSON.stringify(wfJobTombstones)); } catch (_e) { /* storage unavailable */ }
-    }
-
-    function wfEmitJobTombstones() {
-      wfPersistJobTombstones();
-      for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-    }
-
-    /** Drop tombstones whose whole chain no longer contains a live task. */
-    function wfPruneJobTombstones() {
-      if (!wfJobTombstones.length) return 0;
-      const flow = wfQueueFlowGraph(wfJobs, { byId: {} }, { items: [], archivedSessionIds: [] }, wfJobTombstones);
-      const keep = new Set(flow.nodes.filter((n) => n.deleted).map((n) => n.id));
-      const next = wfJobTombstones.filter((t) => keep.has(t.id));
-      const dropped = wfJobTombstones.length - next.length;
-      if (!dropped) return 0;
-      wfJobTombstones = next;
-      wfPersistJobTombstones();
-      return dropped;
-    }
 
     function wfNotify(text) {
       wfNotice = { id: Date.now() + Math.random(), text: String(text || '') };
@@ -184,6 +136,7 @@
 
     function wfTrimJobs() {
       const MAX_FINISHED = 80;
+      wfReconcileJobTombstonesFromStorage();
       // `launched` means admitted but still running; trimming it would drop the record a
       // live watch needs in order to settle, leaving the task stuck and its chain starved.
       const isActive = (j) => j && (j.status === 'waiting' || j.status === 'launching' || j.status === 'launched');
@@ -358,6 +311,8 @@
     function wfSchedulerTick() {
       if (!wfRunnerStarted) return;
       wfTickDueAt = 0;
+      wfReconcileJobsFromStorage();
+      wfReconcileJobTombstonesFromStorage();
       wfMigrateLegacyAfterJobJobs();
       wfSyncJobWatches();
       let pending = false;
@@ -391,12 +346,6 @@
         wfTickDueAt = 0;
         wfSchedulerTick();
       }, Math.max(0, effective - now));
-    }
-
-    function wfReadStoredJob(id) {
-      try {
-        return wfReadJobs().find((j) => j && j.id === id) || null;
-      } catch (_e) { return null; }
     }
 
     const wfJobChains = new Map();
@@ -519,6 +468,8 @@
       if (wfRunnerStarted) return;
       wfRunnerStarted = true;
       wfMigrateLegacyAfterJobJobs();
+      wfReconcileJobsFromStorage();
+      wfReconcileJobTombstonesFromStorage();
       let changed = false;
       wfJobs = wfJobs.map((j) => {
         if (j && j.status === 'launching' && (!j.startedAt || Date.now() - j.startedAt > 60000)) {
@@ -535,19 +486,11 @@
         window.addEventListener('storage', (ev) => {
           if (!ev) return;
           if (ev.key === WF_JOB_TOMBSTONES_KEY) {
-            wfJobTombstones = wfReadJobTombstones();
-            for (const fn of Array.from(wfJobTombstoneSubs)) { try { fn(); } catch (_e) { /* listener */ } }
+            wfReconcileJobTombstonesFromStorage();
             return;
           }
           if (ev.key !== WF_JOBS_KEY) return;
-          wfJobs = wfReadJobs();
-          for (const fn of Array.from(wfJobSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-          try { wfSyncJobWatches(); } catch (_e) { /* optional */ }
-          for (const id of Array.from(wfJobIdleSince.keys())) {
-            const j = wfFindJob(id);
-            if (!j || j.status !== 'waiting') wfJobIdleSince.delete(id);
-          }
-          if (wfJobs.some((j) => j && (j.status === 'waiting' || j.status === 'launched'))) wfKickScheduler(50);
+          wfReconcileJobsFromStorage();
         });
       } catch (_e) { /* storage events unavailable */ }
       wfKickScheduler(50);
@@ -567,6 +510,7 @@
       }
       const attachmentMeta = persisted.meta;
       const persistedIds = persisted.addedIds;
+      wfReconcileJobsFromStorage();
       const seq = wfJobs
         .filter((j) => j && j.workspaceId === workspaceId)
         .reduce((max, j) => Math.max(max, Number(j.seq) || 0), 0) + 1;
@@ -629,6 +573,7 @@
     async function wfUpdateWaitingJob(id, input) {
       const data = input && typeof input === 'object' ? input : {};
       const result = await wfWithJobLock(id, async () => {
+        wfReconcileJobsFromStorage();
         const current = wfReadStoredJob(id) || wfFindJob(id);
         const lang = data.lang === 'en' || (current && current.lang === 'en') ? 'en' : 'zh';
         const say = (zh, enText) => (lang === 'en' ? enText : zh);
@@ -692,6 +637,7 @@
     }
 
     function wfCancelJob(id) {
+      wfReconcileJobsFromStorage();
       const job = wfFindJob(id);
       if (!job || job.status !== 'waiting') return;
       wfJobIdleSince.delete(id);
@@ -704,6 +650,7 @@
     /** Drop the wait target and start a waiting task on its next scheduler pass. */
     async function wfStartWaitingJobNow(id) {
       return wfWithJobLock(id, async () => {
+        wfReconcileJobsFromStorage();
         const job = wfReadStoredJob(id) || wfFindJob(id);
         if (!job || job.status !== 'waiting') return false;
         const en = job.lang === 'en';
@@ -747,6 +694,7 @@
     }
 
     function wfRemoveJob(id) {
+      wfReconcileJobsFromStorage();
       const job = wfFindJob(id);
       if (!job) return;
       if (job.status === 'waiting' || job.status === 'launching') return;
@@ -754,6 +702,7 @@
         wfNotify(job.lang === 'en' ? 'Another active task still depends on this one.' : '还有任务依赖它，不能移除。');
         return;
       }
+      wfReconcileJobTombstonesFromStorage();
       wfRetireJobs([job]);
       wfJobs = wfJobs.filter((j) => j && j.id !== id);
       wfPruneJobTombstones();
@@ -762,6 +711,7 @@
     }
 
     function wfClearFinishedJobs(workspaceId) {
+      wfReconcileJobsFromStorage();
       const drop = new Set();
       for (const j of wfJobs) {
         if (!j || j.workspaceId !== workspaceId) continue;
@@ -770,6 +720,7 @@
         drop.add(j.id);
       }
       if (!drop.size) return 0;
+      wfReconcileJobTombstonesFromStorage();
       wfRetireJobs(wfJobs.filter((j) => j && drop.has(j.id)));
       wfJobs = wfJobs.filter((j) => !drop.has(j.id));
       wfPruneJobTombstones();

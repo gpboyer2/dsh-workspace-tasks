@@ -224,8 +224,10 @@
       useEffect(() => {
         const sync = () => setJobs(wfJobs.slice());
         wfJobSubs.add(sync);
+        wfReconcileJobsFromStorage();
         sync();
-        return () => { wfJobSubs.delete(sync); };
+        wfStartJobSyncPoll();
+        return () => { wfJobSubs.delete(sync); wfStopJobSyncPollIfIdle(); };
       }, []);
       return jobs;
     }
@@ -235,8 +237,10 @@
       useEffect(() => {
         const sync = () => setTombstones(wfJobTombstones.slice());
         wfJobTombstoneSubs.add(sync);
+        wfReconcileJobTombstonesFromStorage();
         sync();
-        return () => { wfJobTombstoneSubs.delete(sync); };
+        wfStartJobSyncPoll();
+        return () => { wfJobTombstoneSubs.delete(sync); wfStopJobSyncPollIfIdle(); };
       }, []);
       return tombstones;
     }
