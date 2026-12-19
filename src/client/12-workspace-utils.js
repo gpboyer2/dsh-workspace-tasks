@@ -350,16 +350,21 @@
       return job && job.seq ? ('#' + job.seq) : '#?';
     }
 
+    /** Numeric task sequence without a label; the one place task order is read from. */
+    function wfJobSeqNumber(job) {
+      return Number(job && job.seq) || 0;
+    }
+
     /** Stable ascending task order by sequence. */
     function wfSortJobsBySeq(list) {
       return (Array.isArray(list) ? list : []).slice()
-        .sort((a, b) => (Number(a && a.seq) || 0) - (Number(b && b.seq) || 0));
+        .sort((a, b) => wfJobSeqNumber(a) - wfJobSeqNumber(b));
     }
 
     /** Task-list order: newest sequence first. */
     function wfSortJobsNewestFirst(list) {
       return (Array.isArray(list) ? list : []).slice()
-        .sort((a, b) => (Number(b && b.seq) || 0) - (Number(a && a.seq) || 0));
+        .sort((a, b) => wfJobSeqNumber(b) - wfJobSeqNumber(a));
     }
 
     /** Tasks waiting to start or starting right now, newest sequence first. */
@@ -579,7 +584,7 @@
       for (const job of Array.isArray(jobs) ? jobs : []) {
         if (!job || String(job.sessionId || '') !== sid) continue;
         if (excludeId && job.id === excludeId) continue;
-        if (!owner || (Number(job.seq) || 0) < (Number(owner.seq) || 0)) owner = job;
+        if (!owner || wfJobSeqNumber(job) < wfJobSeqNumber(owner)) owner = job;
       }
       return owner;
     }

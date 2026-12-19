@@ -224,18 +224,14 @@
       const queued = wfQueuedJobs(jobs);
       const archivedIds = new Set(Array.isArray(wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
       const jobCounts = wfArchiveCounts(jobs, (job) => wfJobIsArchived(job, archivedIds));
-      const matchFilter = (job) => wfArchiveFilterMatches(filter, wfJobIsArchived(job, archivedIds));
       const workspaceLabel = (id) => {
         const ws = wfFindWorkspaceById(wsSnap, id);
         return ws ? wfWorkspaceLabel(ws) : '';
       };
-      const flow = wfQueueFlowLayout(wfQueueFlowGraph(
-        wfSortJobsNewestFirst(jobs.filter(matchFilter)),
-        sessionsSnap, wsSnap, tombstones.filter(matchFilter),
-      ), {
-        workspaceOrder: (wsSnap.items || []).map((w) => w && w.workspaceId),
+      const flow = wfQueueFlowFor(jobs, sessionsSnap, wsSnap, tombstones, {
+        filter,
+        lang: en ? 'en' : 'zh',
         workspaceLabel,
-        unknownLabel: en ? 'Unassigned' : '未归属',
       });
       const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const version = JSON.stringify(flow);

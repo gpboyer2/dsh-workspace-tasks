@@ -3164,6 +3164,51 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
   assert.ok(upCurve.c1y < upCurve.y1 && upCurve.c2y > upCurve.y2, 'the upward arrow bends toward adjacent card edges');
 });
 
+test('shared task-flow helpers own graph traversal, node order and archive filtering', () => {
+  const nodes = [
+    { key: 'j:b', kind: 'job', job: { id: 'b', seq: 2 } },
+    { key: 'j:a', kind: 'job', job: { id: 'a', seq: 1 } },
+    { key: 's:s', kind: 'session', id: 's', title: 'S' },
+  ];
+  const edges = [
+    { from: 'j:a', to: 'j:b', kind: 'wait' },
+    { from: 'j:a', to: 'j:b', kind: 'queue' },
+    { from: 'j:b', to: 'missing', kind: 'wait' },
+    { from: 'j:b', to: 'j:b', kind: 'wait' },
+  ];
+  const adj = client.wfFlowAdjacency(nodes, edges);
+  assert.deepEqual([...adj.nexts.get('j:a')], ['j:b'], 'duplicate links collapse');
+  assert.deepEqual([...adj.neighbors.get('j:b')], ['j:a'], 'dangling and self links are dropped');
+  const parts = client.wfFlowComponents(nodes, adj.neighbors);
+  assert.deepEqual([...parts.comps.map((comp) => [...comp])], [['j:b', 'j:a'], ['s:s']]);
+  const layered = client.wfFlowLevelRows(nodes.slice(0, 2), adj.nexts);
+  assert.deepEqual([...layered.levels], [0, 1]);
+  assert.deepEqual([...layered.rows.get(1).map((n) => n.key)], ['j:b']);
+  assert.ok(client.wfFlowNodeCompare(nodes[1], nodes[0]) < 0, 'tasks order by sequence, not creation order');
+  assert.ok(client.wfFlowNodeCompare(nodes[1], nodes[2]) < 0, 'sessions sort after tasks');
+  assert.equal(client.wfJobSeqNumber({ seq: '12' }), 12);
+  assert.equal(client.wfJobSeqNumber(null), 0);
+
+  const jobs = [
+    { id: 'j1', seq: 1, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now', sessionId: 's1' },
+    { id: 'j2', seq: 2, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now', sessionId: 's2' },
+    { id: 'j3', seq: 3, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j1' },
+  ];
+  const wsSnap = {
+    items: [{ workspaceId: 'w1', title: 'One', path: '/tmp/w1', sessionIds: [] }],
+    archivedSessionIds: ['s1'],
+  };
+  const active = client.wfQueueFlowFor(jobs, { byId: {} }, wsSnap, [], { filter: 'active', lang: 'en' });
+  assert.equal(active.nodes.some((n) => n.key === 'j:j1'), false, 'active filter drops archived tasks');
+  assert.ok(active.nodes.some((n) => n.key === 'j:j2'));
+  const all = client.wfQueueFlowFor(jobs, { byId: {} }, wsSnap, [], { filter: 'all', lang: 'en' });
+  assert.ok(all.nodes.some((n) => n.key === 'j:j1'), 'all filter keeps archived tasks');
+  assert.equal(all.comments[0].title, 'One');
+  const archived = client.wfQueueFlowFor(jobs, { byId: {} }, wsSnap, [], { filter: 'archived', lang: 'en' });
+  assert.ok(archived.nodes.some((n) => n.key === 'j:j1'));
+  assert.equal(archived.nodes.some((n) => n.key === 'j:j2'), false);
+});
+
 test('one workspace keeps independent chains side by side at the same level', () => {
   const jobs = [
     { id: 'a', seq: 1, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },

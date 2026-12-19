@@ -4577,16 +4577,21 @@ window.__ModuleLoader__.load({
       return job && job.seq ? ('#' + job.seq) : '#?';
     }
 
+    /** Numeric task sequence without a label; the one place task order is read from. */
+    function wfJobSeqNumber(job) {
+      return Number(job && job.seq) || 0;
+    }
+
     /** Stable ascending task order by sequence. */
     function wfSortJobsBySeq(list) {
       return (Array.isArray(list) ? list : []).slice()
-        .sort((a, b) => (Number(a && a.seq) || 0) - (Number(b && b.seq) || 0));
+        .sort((a, b) => wfJobSeqNumber(a) - wfJobSeqNumber(b));
     }
 
     /** Task-list order: newest sequence first. */
     function wfSortJobsNewestFirst(list) {
       return (Array.isArray(list) ? list : []).slice()
-        .sort((a, b) => (Number(b && b.seq) || 0) - (Number(a && a.seq) || 0));
+        .sort((a, b) => wfJobSeqNumber(b) - wfJobSeqNumber(a));
     }
 
     /** Tasks waiting to start or starting right now, newest sequence first. */
@@ -4806,7 +4811,7 @@ window.__ModuleLoader__.load({
       for (const job of Array.isArray(jobs) ? jobs : []) {
         if (!job || String(job.sessionId || '') !== sid) continue;
         if (excludeId && job.id === excludeId) continue;
-        if (!owner || (Number(job.seq) || 0) < (Number(owner.seq) || 0)) owner = job;
+        if (!owner || wfJobSeqNumber(job) < wfJobSeqNumber(owner)) owner = job;
       }
       return owner;
     }
@@ -5106,37 +5111,106 @@ window.__ModuleLoader__.load({
       for (const job of live) visitJob(job);
       for (const job of dead) visitJob(job);
       // Drop components that no longer contain a live task.
-      const near = new Map(nodes.map((n) => [n.key, []]));
-      for (const e of edges) {
-        if (!near.has(e.from) || !near.has(e.to)) continue;
-        near.get(e.from).push(e.to);
-        near.get(e.to).push(e.from);
-      }
       const byKey = new Map(nodes.map((n) => [n.key, n]));
-      const visited = new Set();
+      const { neighbors } = wfFlowAdjacency(nodes, edges);
+      const { comps } = wfFlowComponents(nodes, neighbors);
       const keep = new Set();
-      for (const node of nodes) {
-        if (visited.has(node.key)) continue;
-        const comp = [];
-        const queue = [node.key];
-        visited.add(node.key);
-        for (let qi = 0; qi < queue.length; qi += 1) {
-          const key = queue[qi];
-          comp.push(byKey.get(key));
-          for (const other of near.get(key)) {
-            if (visited.has(other)) continue;
-            visited.add(other);
-            queue.push(other);
-          }
-        }
-        if (comp.some((n) => n && n.kind === 'job' && !n.deleted)) {
-          for (const n of comp) if (n) keep.add(n.key);
-        }
+      for (const comp of comps) {
+        const alive = comp.some((key) => {
+          const node = byKey.get(key);
+          return node && node.kind === 'job' && !node.deleted;
+        });
+        if (alive) for (const key of comp) keep.add(key);
       }
       return {
         nodes: nodes.filter((n) => keep.has(n.key)),
         edges: edges.filter((e) => keep.has(e.from) && keep.has(e.to)),
       };
+    }
+
+    /** Directed and undirected adjacency for a flow graph; duplicate and dangling links are dropped. */
+    function wfFlowAdjacency(nodes, edges) {
+      const byKey = new Map(nodes.map((n) => [n.key, n]));
+      const nexts = new Map(nodes.map((n) => [n.key, []]));
+      const neighbors = new Map(nodes.map((n) => [n.key, []]));
+      const link = (map, key, value) => {
+        const list = map.get(key);
+        if (list && !list.includes(value)) list.push(value);
+      };
+      for (const edge of edges) {
+        if (!edge || edge.from === edge.to) continue;
+        if (!byKey.has(edge.from) || !byKey.has(edge.to)) continue;
+        link(nexts, edge.from, edge.to);
+        link(neighbors, edge.from, edge.to);
+        link(neighbors, edge.to, edge.from);
+      }
+      return { byKey, nexts, neighbors };
+    }
+
+    /** Connected components of the undirected flow graph, in node order. */
+    function wfFlowComponents(nodes, neighbors) {
+      const compOf = new Map();
+      const comps = [];
+      for (const node of nodes) {
+        if (compOf.has(node.key)) continue;
+        const comp = [];
+        const queue = [node.key];
+        compOf.set(node.key, comps.length);
+        for (let qi = 0; qi < queue.length; qi += 1) {
+          const key = queue[qi];
+          comp.push(key);
+          for (const other of neighbors.get(key) || []) {
+            if (!neighbors.has(other) || compOf.has(other)) continue;
+            compOf.set(other, comps.length);
+            queue.push(other);
+          }
+        }
+        comps.push(comp);
+      }
+      return { compOf, comps };
+    }
+
+    /** Longest-path dependency rows inside one flow component; cycles still render on row 0. */
+    function wfFlowLevelRows(compNodes, nexts) {
+      const keys = new Set(compNodes.map((n) => n.key));
+      const indegree = new Map(compNodes.map((n) => [n.key, 0]));
+      for (const node of compNodes) {
+        for (const to of nexts.get(node.key) || []) {
+          if (keys.has(to)) indegree.set(to, indegree.get(to) + 1);
+        }
+      }
+      const level = new Map(compNodes.map((n) => [n.key, 0]));
+      const ready = compNodes.filter((n) => indegree.get(n.key) === 0).map((n) => n.key);
+      const order = [];
+      for (let ri = 0; ri < ready.length; ri += 1) {
+        const key = ready[ri];
+        order.push(key);
+        for (const to of nexts.get(key) || []) {
+          if (!keys.has(to)) continue;
+          level.set(to, Math.max(level.get(to), level.get(key) + 1));
+          indegree.set(to, indegree.get(to) - 1);
+          if (indegree.get(to) === 0) ready.push(to);
+        }
+      }
+      // Defensive: a cycle must still render every node.
+      for (const node of compNodes) {
+        if (!order.includes(node.key)) order.push(node.key);
+      }
+      const rows = new Map();
+      for (const node of compNodes) {
+        const lv = level.get(node.key) || 0;
+        if (!rows.has(lv)) rows.set(lv, []);
+        rows.get(lv).push(node);
+      }
+      const levels = Array.from(rows.keys()).sort((a, b) => a - b);
+      return { levels, rows };
+    }
+
+    /** Task-flow row order: linked tasks by sequence, then by key; session branches last. */
+    function wfFlowNodeCompare(a, b) {
+      const seqA = a.kind === 'job' && a.job ? wfJobSeqNumber(a.job) : Number.MAX_SAFE_INTEGER;
+      const seqB = b.kind === 'job' && b.job ? wfJobSeqNumber(b.job) : Number.MAX_SAFE_INTEGER;
+      return seqA - seqB || a.key.localeCompare(b.key);
     }
 
     /** Lay the task flow out in lanes; each chain reads bottom-up, chains side by side. */
@@ -5146,31 +5220,8 @@ window.__ModuleLoader__.load({
       if (!nodes.length) return { nodes: [], edges: [], comments: [] };
       const edges = (graph && Array.isArray(graph.edges) ? graph.edges : [])
         .filter((e) => e && e.from !== e.to);
-      const byKey = new Map(nodes.map((n) => [n.key, n]));
-      const nexts = new Map(nodes.map((n) => [n.key, []]));
-      const neighbors = new Map(nodes.map((n) => [n.key, []]));
-      for (const e of edges) {
-        if (!byKey.has(e.from) || !byKey.has(e.to)) continue;
-        if (!nexts.get(e.from).includes(e.to)) nexts.get(e.from).push(e.to);
-        if (!neighbors.get(e.from).includes(e.to)) neighbors.get(e.from).push(e.to);
-        if (!neighbors.get(e.to).includes(e.from)) neighbors.get(e.to).push(e.from);
-      }
-      const compOf = new Map();
-      let compSeq = 0;
-      for (const node of nodes) {
-        if (compOf.has(node.key)) continue;
-        compSeq += 1;
-        compOf.set(node.key, compSeq);
-        const queue = [node.key];
-        for (let qi = 0; qi < queue.length; qi += 1) {
-          const key = queue[qi];
-          for (const near of neighbors.get(key)) {
-            if (compOf.has(near)) continue;
-            compOf.set(near, compSeq);
-            queue.push(near);
-          }
-        }
-      }
+      const { byKey, nexts, neighbors } = wfFlowAdjacency(nodes, edges);
+      const { compOf } = wfFlowComponents(nodes, neighbors);
       const groups = new Map();
       for (const node of nodes) {
         const wsId = String(node.workspaceId || '');
@@ -5188,11 +5239,6 @@ window.__ModuleLoader__.load({
       for (const wsId of groups.keys()) {
         if (!laneOrder.includes(wsId)) laneOrder.push(wsId);
       }
-      const nodeSort = (a, b) => {
-        const seqA = a.kind === 'job' && a.job ? (Number(a.job.seq) || 0) : Number.MAX_SAFE_INTEGER;
-        const seqB = b.kind === 'job' && b.job ? (Number(b.job.seq) || 0) : Number.MAX_SAFE_INTEGER;
-        return seqA - seqB || a.key.localeCompare(b.key);
-      };
       const placed = [];
       const comments = [];
       let cursorX = 0;
@@ -5200,45 +5246,15 @@ window.__ModuleLoader__.load({
         const byComp = groups.get(wsId) || new Map();
         const bands = [];
         for (const [compId, compNodes] of byComp) {
-          const keys = new Set(compNodes.map((n) => n.key));
-          const indegree = new Map(compNodes.map((n) => [n.key, 0]));
-          for (const node of compNodes) {
-            for (const to of nexts.get(node.key)) {
-              if (keys.has(to)) indegree.set(to, indegree.get(to) + 1);
-            }
-          }
-          const level = new Map(compNodes.map((n) => [n.key, 0]));
-          const ready = compNodes.filter((n) => indegree.get(n.key) === 0).map((n) => n.key);
-          const order = [];
-          for (let ri = 0; ri < ready.length; ri += 1) {
-            const key = ready[ri];
-            order.push(key);
-            for (const to of nexts.get(key)) {
-              if (!keys.has(to)) continue;
-              level.set(to, Math.max(level.get(to), level.get(key) + 1));
-              indegree.set(to, indegree.get(to) - 1);
-              if (indegree.get(to) === 0) ready.push(to);
-            }
-          }
-          // Defensive: a cycle must still render every node.
-          for (const node of compNodes) {
-            if (!order.includes(node.key)) order.push(node.key);
-          }
-          const rows = new Map();
-          for (const node of compNodes) {
-            const lv = level.get(node.key) || 0;
-            if (!rows.has(lv)) rows.set(lv, []);
-            rows.get(lv).push(node);
-          }
+          const { levels, rows } = wfFlowLevelRows(compNodes, nexts);
           let widest = 1;
           for (const row of rows.values()) widest = Math.max(widest, row.length);
-          let maxLevel = 0;
-          for (const lv of rows.keys()) maxLevel = Math.max(maxLevel, lv);
+          const maxLevel = levels.length ? levels[levels.length - 1] : 0;
           const maxSeq = compNodes.reduce((mx, n) => Math.max(
             mx,
-            n.kind === 'job' && n.job ? (Number(n.job.seq) || 0) : 0,
+            n.kind === 'job' && n.job ? wfJobSeqNumber(n.job) : 0,
           ), 0);
-          bands.push({ compId, compNodes, rows, widest, maxLevel, maxSeq });
+          bands.push({ compId, compNodes, levels, rows, widest, maxLevel, maxSeq });
         }
         // Newest chain on the left; every chain starts at the same top level.
         bands.sort((a, b) => b.maxSeq - a.maxSeq || a.compId - b.compId);
@@ -5248,9 +5264,8 @@ window.__ModuleLoader__.load({
           const bandWidth = band.widest * NODE_W + (band.widest - 1) * WF_FLOW_NODE_GAP_X;
           const bandHeight = (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
           maxBandHeight = Math.max(maxBandHeight, bandHeight);
-          const levels = Array.from(band.rows.keys()).sort((a, b) => a - b);
-          for (const lv of levels) {
-            const row = band.rows.get(lv).slice().sort(nodeSort);
+          for (const lv of band.levels) {
+            const row = (band.rows.get(lv) || []).slice().sort(wfFlowNodeCompare);
             // The flow reads newest-first: the highest dependency level sits on top.
             const rowY = WF_FLOW_LANE_TOP + (band.maxLevel - lv) * (NODE_H + WF_FLOW_LEVEL_GAP_Y);
             row.forEach((node, i) => {
@@ -5295,6 +5310,26 @@ window.__ModuleLoader__.load({
           };
         });
       return { nodes: placed, edges: edgeFlow, comments };
+    }
+
+    /** Archive-filtered, ordered task flow for the queue panel: selection, graph and layout in one place. */
+    function wfQueueFlowFor(jobs, sessionsSnap, wsSnap, tombstones, options) {
+      const opts = options || {};
+      const filter = opts.filter || 'active';
+      const archivedIds = new Set(Array.isArray(wsSnap && wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
+      const matches = (record) => wfArchiveFilterMatches(filter, wfJobIsArchived(record, archivedIds));
+      const live = (Array.isArray(jobs) ? jobs : []).filter(matches);
+      const dead = (Array.isArray(tombstones) ? tombstones : []).filter(matches);
+      return wfQueueFlowLayout(wfQueueFlowGraph(wfSortJobsNewestFirst(live), sessionsSnap, wsSnap, dead), {
+        workspaceOrder: (wsSnap && Array.isArray(wsSnap.items) ? wsSnap.items : []).map((w) => w && w.workspaceId),
+        workspaceLabel: typeof opts.workspaceLabel === 'function'
+          ? opts.workspaceLabel
+          : (id) => {
+            const ws = wfFindWorkspaceById(wsSnap, id);
+            return ws ? wfWorkspaceLabel(ws) : '';
+          },
+        unknownLabel: opts.lang === 'en' ? 'Unassigned' : '未归属',
+      });
     }
 
     /** Display facts for one task-flow node; the node component only renders them. */
@@ -14253,18 +14288,14 @@ window.__ModuleLoader__.load({
       const queued = wfQueuedJobs(jobs);
       const archivedIds = new Set(Array.isArray(wsSnap.archivedSessionIds) ? wsSnap.archivedSessionIds : []);
       const jobCounts = wfArchiveCounts(jobs, (job) => wfJobIsArchived(job, archivedIds));
-      const matchFilter = (job) => wfArchiveFilterMatches(filter, wfJobIsArchived(job, archivedIds));
       const workspaceLabel = (id) => {
         const ws = wfFindWorkspaceById(wsSnap, id);
         return ws ? wfWorkspaceLabel(ws) : '';
       };
-      const flow = wfQueueFlowLayout(wfQueueFlowGraph(
-        wfSortJobsNewestFirst(jobs.filter(matchFilter)),
-        sessionsSnap, wsSnap, tombstones.filter(matchFilter),
-      ), {
-        workspaceOrder: (wsSnap.items || []).map((w) => w && w.workspaceId),
+      const flow = wfQueueFlowFor(jobs, sessionsSnap, wsSnap, tombstones, {
+        filter,
+        lang: en ? 'en' : 'zh',
         workspaceLabel,
-        unknownLabel: en ? 'Unassigned' : '未归属',
       });
       const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const version = JSON.stringify(flow);
@@ -15336,7 +15367,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobSessionOwner, wfJobRelationLabel, wfJobsWithTombstones, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobSessionOwner, wfJobRelationLabel, wfJobsWithTombstones, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfFlowAdjacency, wfFlowComponents, wfFlowLevelRows, wfFlowNodeCompare, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueFlowFor, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfJobSeqNumber, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });
