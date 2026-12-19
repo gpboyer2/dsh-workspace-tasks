@@ -5213,6 +5213,42 @@ window.__ModuleLoader__.load({
       return seqA - seqB || a.key.localeCompare(b.key);
     }
 
+    /** Order each dependency row by its linked nodes' positions in the other rows. */
+    function wfFlowAlignRows(rows, levels, neighbors, sortNodes) {
+      const compare = typeof sortNodes === 'function' ? sortNodes : (a, b) => a.key.localeCompare(b.key);
+      const rowOf = new Map();
+      for (const lv of levels) for (const node of rows.get(lv) || []) rowOf.set(node.key, lv);
+      const span = new Map();
+      const spread = () => {
+        for (const lv of levels) {
+          const row = rows.get(lv) || [];
+          row.forEach((node, i) => span.set(node.key, row.length > 1 ? i / (row.length - 1) : 0));
+        }
+      };
+      const settle = (lv) => {
+        const row = rows.get(lv) || [];
+        const center = new Map(row.map((node) => {
+          let sum = 0;
+          let count = 0;
+          for (const other of neighbors.get(node.key) || []) {
+            if (!rowOf.has(other) || rowOf.get(other) === lv) continue;
+            sum += span.get(other) || 0;
+            count += 1;
+          }
+          return [node.key, count ? sum / count : (span.get(node.key) || 0)];
+        }));
+        row.sort((a, b) => center.get(a.key) - center.get(b.key) || compare(a, b));
+        spread();
+      };
+      for (const lv of levels) (rows.get(lv) || []).sort(compare);
+      spread();
+      for (let pass = 0; pass < 4; pass += 1) {
+        const order = pass % 2 === 0 ? levels : levels.slice().reverse();
+        for (const lv of order) settle(lv);
+      }
+      return rows;
+    }
+
     /** Lay the task flow out in lanes; each chain reads bottom-up, chains side by side. */
     function wfQueueFlowLayout(graph, options) {
       const opts = options && typeof options === 'object' ? options : {};
@@ -5264,8 +5300,10 @@ window.__ModuleLoader__.load({
           const bandWidth = band.widest * NODE_W + (band.widest - 1) * WF_FLOW_NODE_GAP_X;
           const bandHeight = (band.maxLevel + 1) * (NODE_H + WF_FLOW_LEVEL_GAP_Y) - WF_FLOW_LEVEL_GAP_Y;
           maxBandHeight = Math.max(maxBandHeight, bandHeight);
+          // Align each row to its linked nodes so a cross-branch wait link never crosses.
+          wfFlowAlignRows(band.rows, band.levels, neighbors, wfFlowNodeCompare);
           for (const lv of band.levels) {
-            const row = (band.rows.get(lv) || []).slice().sort(wfFlowNodeCompare);
+            const row = band.rows.get(lv);
             // The flow reads newest-first: the highest dependency level sits on top.
             const rowY = WF_FLOW_LANE_TOP + (band.maxLevel - lv) * (NODE_H + WF_FLOW_LEVEL_GAP_Y);
             row.forEach((node, i) => {
@@ -15367,7 +15405,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobSessionOwner, wfJobRelationLabel, wfJobsWithTombstones, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfFlowAdjacency, wfFlowComponents, wfFlowLevelRows, wfFlowNodeCompare, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueFlowFor, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfJobSeqNumber, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobSessionOwner, wfJobRelationLabel, wfJobsWithTombstones, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfFlowAdjacency, wfFlowComponents, wfFlowLevelRows, wfFlowAlignRows, wfFlowNodeCompare, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueFlowFor, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfJobSeqNumber, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });

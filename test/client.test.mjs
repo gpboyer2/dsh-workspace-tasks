@@ -3164,6 +3164,27 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
   assert.ok(upCurve.c1y < upCurve.y1 && upCurve.c2y > upCurve.y2, 'the upward arrow bends toward adjacent card edges');
 });
 
+test('task flow aligns branched rows so cross-branch wait links do not cross', () => {
+  const jobs = [
+    { id: 'j37', seq: 37, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
+    { id: 'j38', seq: 38, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
+    { id: 'j40', seq: 40, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j37' },
+    { id: 'j41', seq: 41, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j38' },
+    { id: 'j42', seq: 42, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j41' },
+    { id: 'j45', seq: 45, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'j40' },
+  ];
+  const graph = client.wfQueueFlowGraph(jobs, { byId: {} }, { items: [] });
+  const flow = client.wfQueueFlowLayout(graph, { workspaceOrder: ['w1'] });
+  const byKey = new Map(flow.nodes.map((n) => [n.key, n]));
+  const a = byKey.get('j:j40');
+  const b = byKey.get('j:j41');
+  const c = byKey.get('j:j42');
+  const d = byKey.get('j:j45');
+  assert.equal(a.y, b.y, 'branches share the upper prerequisite level');
+  assert.equal(c.y, d.y, 'branches share the newest dependent level');
+  assert.ok((a.x - b.x) * (d.x - c.x) > 0, 'the two cross-branch wait links keep the same left-right order');
+});
+
 test('shared task-flow helpers own graph traversal, node order and archive filtering', () => {
   const nodes = [
     { key: 'j:b', kind: 'job', job: { id: 'b', seq: 2 } },
