@@ -3212,6 +3212,39 @@ test('waiting and queueing on the same target still draw one link', () => {
   assert.equal(graph.edges[0].kind, 'wait');
 });
 
+test('a link to another task session branches from that task node', () => {
+  const jobs = [
+    { id: 'p', seq: 25, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now', sessionId: 'sP' },
+    { id: 'c1', seq: 26, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'p' },
+    {
+      id: 'c2', seq: 29, workspaceId: 'w1', status: 'waiting', sessionMode: 'new',
+      relation: 'afterSession', afterSessionId: 'sP', afterSessionTitle: 'P prompt',
+    },
+    {
+      id: 'c3', seq: 30, workspaceId: 'w1', status: 'waiting', sessionMode: 'inherit',
+      relation: 'now', inheritSessionId: 'sP',
+    },
+  ];
+  const graph = client.wfQueueFlowGraph(jobs, { byId: { sP: { id: 'sP', title: 'P prompt' } } }, { items: [] });
+  assert.equal(graph.nodes.some((n) => n.key === 's:sP'), false, 'the task session is represented by its task node');
+  assert.ok(graph.edges.some((e) => e.from === 'j:p' && e.to === 'j:c1' && e.kind === 'wait'));
+  assert.ok(graph.edges.some((e) => e.from === 'j:p' && e.to === 'j:c2' && e.kind === 'wait'));
+  assert.ok(graph.edges.some((e) => e.from === 'j:p' && e.to === 'j:c3' && e.kind === 'queue'));
+  const flow = client.wfQueueFlowLayout(graph, { workspaceOrder: ['w1'] });
+  const byKey = new Map(flow.nodes.map((n) => [n.key, n]));
+  assert.equal(byKey.get('j:c1').y, byKey.get('j:c2').y, 'both followers fork at the same level');
+  assert.ok(byKey.get('j:c1').x !== byKey.get('j:c2').x);
+
+  const tombstones = [{
+    id: 'p', seq: 25, workspaceId: 'w1', status: 'done', sessionMode: 'new',
+    relation: 'now', sessionId: 'sP', prompt: 'P prompt', deletedAt: 1,
+  }];
+  const afterDelete = client.wfQueueFlowGraph(jobs.slice(2), { byId: {} }, { items: [] }, tombstones);
+  assert.ok(afterDelete.edges.some((e) => e.from === 'j:p' && e.to === 'j:c2'));
+  assert.ok(afterDelete.edges.some((e) => e.from === 'j:p' && e.to === 'j:c3'));
+  assert.ok(afterDelete.nodes.find((n) => n.key === 'j:p').deleted);
+});
+
 test('shared task helpers resolve workspace, anchor session and queue node presentation', () => {
   const key = 'dsh-workflow-canvas:v1:session-jobs';
   const store = new Map([[key, JSON.stringify([
@@ -3414,6 +3447,59 @@ test('inherited serial labels show both wait target and destination', () => {
     inheritSessionId: 's2', inheritJobId: '',
   };
   assert.ok(client.wfJobRelationLabel(sessionJob, jobs, sessionsSnap, false).includes('等会话「Three」结束'));
+});
+
+test('session wait labels name the task that owns the session', () => {
+  const jobs = [
+    { id: 'p', seq: 25, workspaceId: 'w1', prompt: 'source', sessionMode: 'new', relation: 'now', sessionId: 's25' },
+    {
+      id: 'c', seq: 29, workspaceId: 'w1', prompt: 'follow', sessionMode: 'new',
+      relation: 'afterSession', afterSessionId: 's25', afterSessionTitle: 'P prompt',
+    },
+    {
+      id: 'q', seq: 30, workspaceId: 'w1', prompt: 'queue', sessionMode: 'inherit',
+      relation: 'afterSession', afterSessionId: 's25', afterSessionTitle: 'P prompt', inheritSessionId: 's25',
+    },
+  ];
+  const sessionsSnap = { byId: { s25: { id: 's25', title: 'P prompt' } } };
+  assert.equal(client.wfJobRelationLabel(jobs[1], jobs, sessionsSnap, false), '串行 · 等任务 #25 结束后');
+  assert.equal(client.wfJobSessionLabel(jobs[2], jobs, sessionsSnap, false), '原会话（任务 #25 的会话）');
+  assert.equal(
+    client.wfJobRelationLabel(jobs[2], jobs, sessionsSnap, false),
+    '串行 · 等任务 #25 结束后 → 在任务 #25 的会话中排队',
+  );
+});
+
+test('live tasks and tombstones share one lookup list for labels', () => {
+  const live = [
+    { id: 'p', seq: 25, workspaceId: 'w1', status: 'waiting', sessionMode: 'new', relation: 'now', sessionId: 's25' },
+    {
+      id: 'c', seq: 29, workspaceId: 'w1', status: 'waiting', sessionMode: 'new',
+      relation: 'afterSession', afterSessionId: 's25', afterSessionTitle: 'P prompt',
+    },
+    {
+      id: 'q', seq: 30, workspaceId: 'w1', status: 'waiting', sessionMode: 'inherit',
+      relation: 'now', inheritSessionId: 's25',
+    },
+  ];
+  const tombstones = [{ ...live[0], prompt: 'source', deletedAt: 1 }];
+  const known = client.wfJobsWithTombstones(live, tombstones);
+  assert.equal(known.length, 3, 'a live task replaces its tombstone instead of appearing twice');
+  assert.equal(known.find((j) => j.id === 'p').deletedAt, undefined, 'the live task wins');
+  assert.equal(client.wfJobSessionOwner('s25', known, 'c').id, 'p');
+  const sessionsSnap = { byId: { s25: { id: 's25', title: 'P prompt' } } };
+  assert.equal(client.wfJobRelationLabel(live[1], known, sessionsSnap, false), '串行 · 等任务 #25 结束后');
+  assert.equal(client.wfJobSessionLabel(live[2], known, sessionsSnap, false), '原会话（任务 #25 的会话）');
+
+  // After the owner is removed, its tombstone still names it so the board and the flow agree.
+  const withoutOwner = client.wfJobsWithTombstones(live.slice(1), tombstones);
+  assert.equal(withoutOwner.length, 3);
+  assert.equal(client.wfJobRelationLabel(live[1], withoutOwner, sessionsSnap, false), '串行 · 等任务 #25 结束后');
+  assert.equal(
+    client.wfJobRelationLabel(live[1], live.slice(1), sessionsSnap, false),
+    '串行 · 等会话「P prompt」结束',
+    'without the merged list the label falls back to the session title',
+  );
 });
 
 test('composer helpers own link parsing, input assembly and run-mode defaults', () => {

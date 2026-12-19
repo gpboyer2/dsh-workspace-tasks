@@ -237,6 +237,7 @@
         workspaceLabel,
         unknownLabel: en ? 'Unassigned' : '未归属',
       });
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const version = JSON.stringify(flow);
       const openTask = (job) => {
         const target = wfJobAnchorSession(job, jobs, sessionsSnap, wsSnap);
@@ -269,7 +270,7 @@
       const flowView = flow.nodes.length ? {
         nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version, arrows: true,
         renderNode: (node) => h(WfQueueCanvasNode, {
-          key: node.key, node, lang: en ? 'en' : 'zh', jobs, sessionsSnap,
+          key: node.key, node, lang: en ? 'en' : 'zh', jobs: labelJobs, sessionsSnap,
           workspaceLabel: workspaceLabel(node.workspaceId),
           onOpenJob: openTask, onOpenSession: openSession, onChainJob: chainJob,
         }),

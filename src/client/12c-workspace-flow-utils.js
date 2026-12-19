@@ -18,11 +18,9 @@
     function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap, tombstones) {
       const live = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
       const liveIds = new Set(live.map((j) => String(j.id)));
-      const dead = (Array.isArray(tombstones) ? tombstones : [])
-        .filter((j) => j && j.id && !liveIds.has(String(j.id)));
-      const byId = new Map();
-      for (const job of dead) byId.set(String(job.id), job);
-      for (const job of live) byId.set(String(job.id), job);
+      const known = wfJobsWithTombstones(live, tombstones);
+      const dead = known.filter((j) => !liveIds.has(String(j.id)));
+      const byId = new Map(known.map((job) => [String(job.id), job]));
       const nodes = [];
       const nodeKeys = new Set();
       const edges = [];
@@ -49,6 +47,16 @@
         }
         return key;
       };
+      // A wait or queue target that names a task's session forks from that task, not a session node.
+      const resolveLink = (target, job) => {
+        if (!target) return '';
+        if (target.kind === 'job') {
+          const src = byId.get(target.id);
+          return src ? visitJob(src) : '';
+        }
+        const owner = wfJobSessionOwner(target.id, known, String(job.id));
+        return owner ? visitJob(owner) : addSession(target, job.workspaceId);
+      };
       const visitJob = (job) => {
         const id = String(job.id);
         const key = 'j:' + id;
@@ -60,24 +68,12 @@
         });
         const wait = wfJobWaitTarget(job);
         if (wait) {
-          let from = '';
-          if (wait.kind === 'job') {
-            const src = byId.get(wait.id);
-            if (src) from = visitJob(src);
-          } else {
-            from = addSession(wait, job.workspaceId);
-          }
+          const from = resolveLink(wait, job);
           if (from) addEdge(from, key, 'wait');
         }
         const queue = wfJobQueueTarget(job);
         if (queue) {
-          let from = '';
-          if (queue.kind === 'job') {
-            const src = byId.get(queue.id);
-            if (src) from = visitJob(src);
-          } else {
-            from = addSession(queue, job.workspaceId);
-          }
+          const from = resolveLink(queue, job);
           if (from) addEdge(from, key, 'queue');
         }
         return key;

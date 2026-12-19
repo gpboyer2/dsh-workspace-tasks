@@ -328,6 +328,24 @@
       return { ...job, deletedAt: Number(deletedAt) || 0 };
     }
 
+    /** Find one task by id in an explicit list, or in the live task store by default. */
+    function wfFindJob(id, list) {
+      const arr = Array.isArray(list) ? list : wfJobs;
+      return arr.find((j) => j && j.id === id) || null;
+    }
+
+    /** Live tasks plus tombstones for shared lookup: labels and flow links see the same owners. */
+    function wfJobsWithTombstones(jobs, tombstones) {
+      const byId = new Map();
+      for (const job of Array.isArray(tombstones) ? tombstones : []) {
+        if (job && job.id) byId.set(String(job.id), job);
+      }
+      for (const job of Array.isArray(jobs) ? jobs : []) {
+        if (job && job.id) byId.set(String(job.id), job);
+      }
+      return Array.from(byId.values());
+    }
+
     function wfJobSeq(job) {
       return job && job.seq ? ('#' + job.seq) : '#?';
     }
@@ -544,25 +562,50 @@
           const src = wfFindJob(job.inheritJobId, jobs);
           return (en ? 'Queue in task ' : '原会话（任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? "'s session" : ' 的会话）');
         }
+        const owner = wfJobSessionOwner(job.inheritSessionId, jobs, job.id);
+        if (owner) {
+          return (en ? 'Queue in task ' : '原会话（任务 ') + wfJobSeq(owner) + (en ? "'s session" : ' 的会话）');
+        }
         return (en ? 'Queue in session “' : '原会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」');
       }
       return en ? 'New session' : '新会话';
+    }
+
+    /** Earliest task that created or ran in a session, ignoring the asking task itself. */
+    function wfJobSessionOwner(sessionId, jobs, excludeId) {
+      const sid = String(sessionId || '');
+      if (!sid) return null;
+      let owner = null;
+      for (const job of Array.isArray(jobs) ? jobs : []) {
+        if (!job || String(job.sessionId || '') !== sid) continue;
+        if (excludeId && job.id === excludeId) continue;
+        if (!owner || (Number(job.seq) || 0) < (Number(owner.seq) || 0)) owner = job;
+      }
+      return owner;
     }
 
     function wfJobRelationLabel(job, jobs, sessionsSnap, en) {
       if (!job) return '';
       if (job.sessionMode === 'inherit') {
         const waitTask = job.relation === 'afterTask' ? wfFindJob(job.afterTaskId, jobs) : null;
+        const waitOwner = job.relation === 'afterSession'
+          ? wfJobSessionOwner(job.afterSessionId, jobs, job.id) : null;
         const waitTitle = job.relation === 'afterSession' && job.afterSessionId
           ? wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) : '';
         // A serial queue-in task now waits for its own target before joining the destination session.
-        if (waitTask || waitTitle) {
+        if (waitTask || waitOwner || waitTitle) {
           const waitText = waitTask
             ? (en ? 'wait for task ' : '等任务 ') + wfJobSeq(waitTask) + (en ? ' to finish' : ' 结束后')
-            : (en ? 'wait for session “' : '等会话「') + waitTitle + (en ? '” to finish' : '」结束');
+            : (waitOwner
+              ? (en ? 'wait for task ' : '等任务 ') + wfJobSeq(waitOwner) + (en ? ' to finish' : ' 结束后')
+              : (en ? 'wait for session “' : '等会话「') + waitTitle + (en ? '” to finish' : '」结束'));
+          const queueOwner = !job.inheritJobId
+            ? wfJobSessionOwner(job.inheritSessionId, jobs, job.id) : null;
           const queueText = job.inheritJobId
             ? (en ? 'queue in task ' : '在任务 ') + wfJobSeq(wfFindJob(job.inheritJobId, jobs)) + (en ? '’s session' : ' 的会话中排队')
-            : (en ? 'queue in session “' : '在会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」排队');
+            : (queueOwner
+              ? (en ? 'queue in task ' : '在任务 ') + wfJobSeq(queueOwner) + (en ? '’s session' : ' 的会话中排队')
+              : (en ? 'queue in session “' : '在会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」排队'));
           return (en ? 'Serial · ' : '串行 · ') + waitText + ' → ' + queueText;
         }
         // Legacy inherit records had no wait target; keep their original label.
@@ -582,6 +625,10 @@
         return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? ' to finish' : ' 结束后');
       }
       if (job.relation === 'afterSession') {
+        const owner = wfJobSessionOwner(job.afterSessionId, jobs, job.id);
+        if (owner) {
+          return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + wfJobSeq(owner) + (en ? ' to finish' : ' 结束后');
+        }
         return (en ? 'Serial · wait for session “' : '串行 · 等会话「') + wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) + (en ? '”' : '」') + (en ? ' to finish' : '结束');
       }
       return en ? 'Parallel · start now' : '并行 · 立即开始';

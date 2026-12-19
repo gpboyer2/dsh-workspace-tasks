@@ -75,11 +75,6 @@
       for (const fn of Array.from(wfNoticeSubs)) { try { fn(); } catch (_e) { /* listener */ } }
     }
 
-    function wfFindJob(id, list) {
-      const arr = Array.isArray(list) ? list : wfJobs;
-      return arr.find((j) => j && j.id === id) || null;
-    }
-
     /** True when `jobId` transitively waits for `targetId` (used to block dependency loops). */
     function wfJobDependsOn(jobId, targetId, list) {
       const seen = new Set();

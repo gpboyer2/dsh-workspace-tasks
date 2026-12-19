@@ -261,6 +261,8 @@
       const wsSnap = useWfWorkspaces();
       const sessionsSnap = useWfSessionsList();
       const jobs = useWfJobs();
+      const tombstones = useWfJobTombstones();
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const [filter, setFilter] = useState('active');
       const workspace = wfFindWorkspaceById(wsSnap, workspaceId);
       if (!workspace) {
@@ -310,7 +312,7 @@
             (en ? 'Waiting tasks' : '等待中的任务') + ' · ' + waitingJobs.length,
           ),
           waitingJobs.map((job) => h(WfWaitingJobRow, {
-            key: job.id, job, jobs: wsJobs, sessionsSnap, lang,
+            key: job.id, job, jobs: labelJobs, sessionsSnap, lang,
             onOpen: () => { if (typeof onOpenWaitingJob === 'function') onOpenWaitingJob(workspace, job.id); },
             onChain: (target, kind) => { if (typeof onChainJob === 'function') onChainJob(target, kind); },
           })),
@@ -416,6 +418,8 @@
 
     function WfJobList({ workspaceId, lang, jobs, sessionsSnap, onOpenSession, onEditJob, onChainJob }) {
       const en = lang === 'en';
+      const tombstones = useWfJobTombstones();
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const list = wfSortJobsNewestFirst((jobs || []).filter((j) => j && j.workspaceId === workspaceId));
       const finished = list.filter((j) => j.status !== 'waiting' && j.status !== 'launching').length;
       return h('div', { style: { marginTop: '4px' } },
@@ -429,7 +433,7 @@
         ),
         list.length
           ? list.map((job) => h(WfJobCard, {
-            key: job.id, job, jobs: list, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
+            key: job.id, job, jobs: labelJobs, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
           }))
           : h('div', { style: WF_UI.empty },
             en ? 'No tasks yet. Use the composer above: pick parallel or serial first, then where the task runs.'

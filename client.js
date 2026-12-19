@@ -4555,6 +4555,24 @@ window.__ModuleLoader__.load({
       return { ...job, deletedAt: Number(deletedAt) || 0 };
     }
 
+    /** Find one task by id in an explicit list, or in the live task store by default. */
+    function wfFindJob(id, list) {
+      const arr = Array.isArray(list) ? list : wfJobs;
+      return arr.find((j) => j && j.id === id) || null;
+    }
+
+    /** Live tasks plus tombstones for shared lookup: labels and flow links see the same owners. */
+    function wfJobsWithTombstones(jobs, tombstones) {
+      const byId = new Map();
+      for (const job of Array.isArray(tombstones) ? tombstones : []) {
+        if (job && job.id) byId.set(String(job.id), job);
+      }
+      for (const job of Array.isArray(jobs) ? jobs : []) {
+        if (job && job.id) byId.set(String(job.id), job);
+      }
+      return Array.from(byId.values());
+    }
+
     function wfJobSeq(job) {
       return job && job.seq ? ('#' + job.seq) : '#?';
     }
@@ -4771,25 +4789,50 @@ window.__ModuleLoader__.load({
           const src = wfFindJob(job.inheritJobId, jobs);
           return (en ? 'Queue in task ' : '原会话（任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? "'s session" : ' 的会话）');
         }
+        const owner = wfJobSessionOwner(job.inheritSessionId, jobs, job.id);
+        if (owner) {
+          return (en ? 'Queue in task ' : '原会话（任务 ') + wfJobSeq(owner) + (en ? "'s session" : ' 的会话）');
+        }
         return (en ? 'Queue in session “' : '原会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」');
       }
       return en ? 'New session' : '新会话';
+    }
+
+    /** Earliest task that created or ran in a session, ignoring the asking task itself. */
+    function wfJobSessionOwner(sessionId, jobs, excludeId) {
+      const sid = String(sessionId || '');
+      if (!sid) return null;
+      let owner = null;
+      for (const job of Array.isArray(jobs) ? jobs : []) {
+        if (!job || String(job.sessionId || '') !== sid) continue;
+        if (excludeId && job.id === excludeId) continue;
+        if (!owner || (Number(job.seq) || 0) < (Number(owner.seq) || 0)) owner = job;
+      }
+      return owner;
     }
 
     function wfJobRelationLabel(job, jobs, sessionsSnap, en) {
       if (!job) return '';
       if (job.sessionMode === 'inherit') {
         const waitTask = job.relation === 'afterTask' ? wfFindJob(job.afterTaskId, jobs) : null;
+        const waitOwner = job.relation === 'afterSession'
+          ? wfJobSessionOwner(job.afterSessionId, jobs, job.id) : null;
         const waitTitle = job.relation === 'afterSession' && job.afterSessionId
           ? wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) : '';
         // A serial queue-in task now waits for its own target before joining the destination session.
-        if (waitTask || waitTitle) {
+        if (waitTask || waitOwner || waitTitle) {
           const waitText = waitTask
             ? (en ? 'wait for task ' : '等任务 ') + wfJobSeq(waitTask) + (en ? ' to finish' : ' 结束后')
-            : (en ? 'wait for session “' : '等会话「') + waitTitle + (en ? '” to finish' : '」结束');
+            : (waitOwner
+              ? (en ? 'wait for task ' : '等任务 ') + wfJobSeq(waitOwner) + (en ? ' to finish' : ' 结束后')
+              : (en ? 'wait for session “' : '等会话「') + waitTitle + (en ? '” to finish' : '」结束'));
+          const queueOwner = !job.inheritJobId
+            ? wfJobSessionOwner(job.inheritSessionId, jobs, job.id) : null;
           const queueText = job.inheritJobId
             ? (en ? 'queue in task ' : '在任务 ') + wfJobSeq(wfFindJob(job.inheritJobId, jobs)) + (en ? '’s session' : ' 的会话中排队')
-            : (en ? 'queue in session “' : '在会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」排队');
+            : (queueOwner
+              ? (en ? 'queue in task ' : '在任务 ') + wfJobSeq(queueOwner) + (en ? '’s session' : ' 的会话中排队')
+              : (en ? 'queue in session “' : '在会话「') + wfSessionTitleOf(sessionsSnap, job.inheritSessionId, '') + (en ? '”' : '」排队'));
           return (en ? 'Serial · ' : '串行 · ') + waitText + ' → ' + queueText;
         }
         // Legacy inherit records had no wait target; keep their original label.
@@ -4809,6 +4852,10 @@ window.__ModuleLoader__.load({
         return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + (src ? wfJobSeq(src) : '#?') + (en ? ' to finish' : ' 结束后');
       }
       if (job.relation === 'afterSession') {
+        const owner = wfJobSessionOwner(job.afterSessionId, jobs, job.id);
+        if (owner) {
+          return (en ? 'Serial · wait for task ' : '串行 · 等任务 ') + wfJobSeq(owner) + (en ? ' to finish' : ' 结束后');
+        }
         return (en ? 'Serial · wait for session “' : '串行 · 等会话「') + wfSessionTitleOf(sessionsSnap, job.afterSessionId, job.afterSessionTitle) + (en ? '”' : '」') + (en ? ' to finish' : '结束');
       }
       return en ? 'Parallel · start now' : '并行 · 立即开始';
@@ -4996,11 +5043,9 @@ window.__ModuleLoader__.load({
     function wfQueueFlowGraph(jobs, sessionsSnap, wsSnap, tombstones) {
       const live = (Array.isArray(jobs) ? jobs : []).filter(Boolean);
       const liveIds = new Set(live.map((j) => String(j.id)));
-      const dead = (Array.isArray(tombstones) ? tombstones : [])
-        .filter((j) => j && j.id && !liveIds.has(String(j.id)));
-      const byId = new Map();
-      for (const job of dead) byId.set(String(job.id), job);
-      for (const job of live) byId.set(String(job.id), job);
+      const known = wfJobsWithTombstones(live, tombstones);
+      const dead = known.filter((j) => !liveIds.has(String(j.id)));
+      const byId = new Map(known.map((job) => [String(job.id), job]));
       const nodes = [];
       const nodeKeys = new Set();
       const edges = [];
@@ -5027,6 +5072,16 @@ window.__ModuleLoader__.load({
         }
         return key;
       };
+      // A wait or queue target that names a task's session forks from that task, not a session node.
+      const resolveLink = (target, job) => {
+        if (!target) return '';
+        if (target.kind === 'job') {
+          const src = byId.get(target.id);
+          return src ? visitJob(src) : '';
+        }
+        const owner = wfJobSessionOwner(target.id, known, String(job.id));
+        return owner ? visitJob(owner) : addSession(target, job.workspaceId);
+      };
       const visitJob = (job) => {
         const id = String(job.id);
         const key = 'j:' + id;
@@ -5038,24 +5093,12 @@ window.__ModuleLoader__.load({
         });
         const wait = wfJobWaitTarget(job);
         if (wait) {
-          let from = '';
-          if (wait.kind === 'job') {
-            const src = byId.get(wait.id);
-            if (src) from = visitJob(src);
-          } else {
-            from = addSession(wait, job.workspaceId);
-          }
+          const from = resolveLink(wait, job);
           if (from) addEdge(from, key, 'wait');
         }
         const queue = wfJobQueueTarget(job);
         if (queue) {
-          let from = '';
-          if (queue.kind === 'job') {
-            const src = byId.get(queue.id);
-            if (src) from = visitJob(src);
-          } else {
-            from = addSession(queue, job.workspaceId);
-          }
+          const from = resolveLink(queue, job);
           if (from) addEdge(from, key, 'queue');
         }
         return key;
@@ -5620,11 +5663,6 @@ window.__ModuleLoader__.load({
         for (const fn of Array.from(wfNoticeSubs)) { try { fn(); } catch (_e) { /* listener */ } }
       }, 3500);
       for (const fn of Array.from(wfNoticeSubs)) { try { fn(); } catch (_e) { /* listener */ } }
-    }
-
-    function wfFindJob(id, list) {
-      const arr = Array.isArray(list) ? list : wfJobs;
-      return arr.find((j) => j && j.id === id) || null;
     }
 
     /** True when `jobId` transitively waits for `targetId` (used to block dependency loops). */
@@ -13584,6 +13622,8 @@ window.__ModuleLoader__.load({
       const wsSnap = useWfWorkspaces();
       const sessionsSnap = useWfSessionsList();
       const jobs = useWfJobs();
+      const tombstones = useWfJobTombstones();
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const [filter, setFilter] = useState('active');
       const workspace = wfFindWorkspaceById(wsSnap, workspaceId);
       if (!workspace) {
@@ -13633,7 +13673,7 @@ window.__ModuleLoader__.load({
             (en ? 'Waiting tasks' : '等待中的任务') + ' · ' + waitingJobs.length,
           ),
           waitingJobs.map((job) => h(WfWaitingJobRow, {
-            key: job.id, job, jobs: wsJobs, sessionsSnap, lang,
+            key: job.id, job, jobs: labelJobs, sessionsSnap, lang,
             onOpen: () => { if (typeof onOpenWaitingJob === 'function') onOpenWaitingJob(workspace, job.id); },
             onChain: (target, kind) => { if (typeof onChainJob === 'function') onChainJob(target, kind); },
           })),
@@ -13739,6 +13779,8 @@ window.__ModuleLoader__.load({
 
     function WfJobList({ workspaceId, lang, jobs, sessionsSnap, onOpenSession, onEditJob, onChainJob }) {
       const en = lang === 'en';
+      const tombstones = useWfJobTombstones();
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const list = wfSortJobsNewestFirst((jobs || []).filter((j) => j && j.workspaceId === workspaceId));
       const finished = list.filter((j) => j.status !== 'waiting' && j.status !== 'launching').length;
       return h('div', { style: { marginTop: '4px' } },
@@ -13752,7 +13794,7 @@ window.__ModuleLoader__.load({
         ),
         list.length
           ? list.map((job) => h(WfJobCard, {
-            key: job.id, job, jobs: list, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
+            key: job.id, job, jobs: labelJobs, sessionsSnap, lang, onOpenSession, onEditJob, onChainJob,
           }))
           : h('div', { style: WF_UI.empty },
             en ? 'No tasks yet. Use the composer above: pick parallel or serial first, then where the task runs.'
@@ -14224,6 +14266,7 @@ window.__ModuleLoader__.load({
         workspaceLabel,
         unknownLabel: en ? 'Unassigned' : '未归属',
       });
+      const labelJobs = wfJobsWithTombstones(jobs, tombstones);
       const version = JSON.stringify(flow);
       const openTask = (job) => {
         const target = wfJobAnchorSession(job, jobs, sessionsSnap, wsSnap);
@@ -14256,7 +14299,7 @@ window.__ModuleLoader__.load({
       const flowView = flow.nodes.length ? {
         nodes: flow.nodes, edges: flow.edges, comments: flow.comments, version, arrows: true,
         renderNode: (node) => h(WfQueueCanvasNode, {
-          key: node.key, node, lang: en ? 'en' : 'zh', jobs, sessionsSnap,
+          key: node.key, node, lang: en ? 'en' : 'zh', jobs: labelJobs, sessionsSnap,
           workspaceLabel: workspaceLabel(node.workspaceId),
           onOpenJob: openTask, onOpenSession: openSession, onChainJob: chainJob,
         }),
@@ -15293,7 +15336,7 @@ window.__ModuleLoader__.load({
           try { console.error('[workflow-canvas] apply failed', error); } catch (_e) { /* ignore */ }
         }
       },
-      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobRelationLabel, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
+      __test: { I18N, S, canvasActivityKey, WorkflowCanvas, WorkflowShell, WF_QUEUE_PANEL_ID, wfQueuedJobs, WfQueuePanel, WfQueueFooterAction, WfWaitTargetPicker, WfJobComposer, WfTaskModelPicker, wfNormalizeModelSelection, wfModelEntry, wfModelEfforts, wfModelGroupName, wfGetRemoteNamespace, wfAttachmentBadge, wfDragHasFiles, wfReadDshFileDrag, wfWorkspaceSessions, wfFindWorkspaceForSession, wfFindWorkspaceById, wfJobSessionLabel, wfJobSessionOwner, wfJobRelationLabel, wfJobsWithTombstones, wfJobIsReferenced, wfJobIsArchived, wfArchiveFilterMatches, wfArchiveCounts, wfJobPromptShort, wfJobStatusLabel, wfJobStatusClassName, wfJobStatusColor, wfJobAnchorSession, wfAnchorSessionTitle, wfJobRelationValue, wfLinkTargetValue, wfParseLinkTarget, wfFilterChoices, wfJobDependsOn, wfJobDependencyState, wfJobWaitTarget, wfJobQueueTarget, wfQueueFlowGraph, wfQueueFlowLayout, wfQueueNodeView, wfRemoveJob, wfFindJob, wfPatchJob, wfReconcileJobsFromStorage, wfReconcileJobTombstonesFromStorage, wfReadJobTombstones, wfClearFinishedJobs, wfJobSessionUsableForInherit, wfMigrateLegacyAfterJobJobs, wfTrimJobs, wfJobTurnOutcome, wfJobPromptTurn, wfJobTurnEnd, wfRadioGroupPrefix, wfSortJobsBySeq, wfSortJobsNewestFirst, wfCountBadgeText, wfIsComposingEvent, wfJobComposerDefaults, wfJobComposerInitialState, wfJobRelationInput, wfJobComposerInput, wfJobChainSeed, wfNormalizeJob, wfUpdateWaitingJob, wfStartWaitingJobNow, wfRefreshWorkspaceView, wfRevealTaskSession, wfWorkflowPanelIsOpen, wfCloseWorkflowPanel, wfAttachmentKind, wfNormalizeAttachmentMeta, wfAttachmentSummary, wfWorkspaceLabel, wfSessionLabel, wfIsUserFacingSession, wfConsumePanelIntent, wfSetPanelIntent, wfSubscribePanelIntent, wfRequestPanelIntent, loadLang, mapLocaleToCanvasLang, filterPresetEntries, isDockElementHidden, sanitizeSessionFileBaseUI, extractCanvasJsonFromText, findNearestInputSnap, topoOrder, wouldCycle, classifyCanvasNodes, nodeActivityStyle, soloLeadNodeIds, layoutGraph, builtinTemplates, deadEndNodeIds, nextEffectLevel, nextMaxParallel, dropdownAlign, zoomAroundPoint, scrubZoom, applyPanStep, normalizeDirection, loadDefaultDirection, saveDefaultDirection, loadPresets, savePresets, buildPlan, loadDoc, saveDoc, pruneSessionStorage, storageKey, socketCenterY, nodeHeight, conditionBranchesForUI, distanceToEdge, edgeCurve, compatibleTargetsForWire, conditionVerdictSummary, entryRunButtonState, stopButtonState, deriveLeadStatuses, loopProgressDisplay, formatDurationMs, buildRunSummaryView, formatRunSummaryMarkdown, outputSocketX, inputSocketPos, outputSocketPos, normalizeRefsUI, edgeKeyUI, COMMENT_COLORS, COMMENT_FONT_SIZES, normalizeCommentsUI, nodesInsideComment, boundsForNodes, refitCommentsAfterLayout, commentHeaderScale, resizeCommentBox, mergeCommentsForDoc, clampMenuPos, cloneSelection, nextSelectionOnNodeClick, DEFAULT_SHORTCUTS, normalizeShortcut, formatShortcutFromEvent, matchesShortcut, applyShortcutBinding, normalizeMaxIterationsUI, loopMemberIdsUI, loopGroupsForUI, pruneInvalidLoopEdges, canLinkAsLoop, analyzeLoopSelection, loopEdgeArc, orderModelGroups, modelProviderName },
     };
   },
 });
