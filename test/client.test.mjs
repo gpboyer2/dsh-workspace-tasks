@@ -3309,7 +3309,11 @@ test('removed tasks keep a mask while the chain is alive and vanish with the who
   const store = new Map([[key, JSON.stringify([
     { id: 'a', seq: 1, workspaceId: 'w1', prompt: 'A', sessionMode: 'new', relation: 'now', status: 'done', sessionId: 'sA' },
     { id: 'b', seq: 2, workspaceId: 'w1', prompt: 'B', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'a', status: 'done', sessionId: 'sB' },
-    { id: 'c', seq: 3, workspaceId: 'w1', prompt: 'secret prompt C', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'b', status: 'done', sessionId: 'sC' },
+    {
+      id: 'c', seq: 3, workspaceId: 'w1', prompt: 'secret prompt C', sessionMode: 'new', relation: 'afterTask', afterTaskId: 'b',
+      status: 'done', sessionId: 'sC', error: 'kept failure note',
+      attachments: [{ id: 'att1', name: 'spec.txt', size: 12, type: 'text/plain' }],
+    },
   ])]]);
   const c = loadClientTestExports(store);
   const liveJobs = () => JSON.parse(store.get(key));
@@ -3317,8 +3321,11 @@ test('removed tasks keep a mask while the chain is alive and vanish with the who
   let tombstones = c.wfReadJobTombstones();
   assert.deepEqual(tombstones.map((t) => t.id), ['c']);
   assert.ok(tombstones[0].deletedAt > 0);
-  assert.equal(JSON.stringify(tombstones).includes('secret prompt C'), false, 'a tombstone keeps no task content');
-  assert.equal([...store.values()].join('').includes('secret prompt C'), false, 'deleted content is not left in storage');
+  assert.equal(tombstones[0].prompt, 'secret prompt C', 'a tombstone keeps the task content for recall');
+  assert.deepEqual([...tombstones[0].attachments].map((a) => ({ ...a })), [{
+    id: 'att1', name: 'spec.txt', size: 12, kind: 'file', mediaType: '',
+  }]);
+  assert.equal(tombstones[0].error, 'kept failure note');
   let graph = c.wfQueueFlowGraph(liveJobs(), { byId: {} }, { items: [] }, tombstones);
   assert.ok(graph.nodes.some((n) => n.key === 'j:c' && n.deleted), 'a removed task stays as a mask');
   assert.ok(graph.edges.some((e) => e.from === 'j:b' && e.to === 'j:c'), 'its chain link is still drawn');
@@ -3326,7 +3333,7 @@ test('removed tasks keep a mask while the chain is alive and vanish with the who
   assert.equal(view.deleted, true);
   assert.equal(view.masked, true);
   assert.equal(view.statusLabel, '已删除');
-  assert.equal(view.prompt, '该任务已删除。');
+  assert.equal(view.prompt, 'secret prompt C');
   assert.equal(view.title, '任务 #3');
   assert.equal(view.hasActions, false);
   c.wfRemoveJob('b');

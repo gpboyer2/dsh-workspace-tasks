@@ -4549,27 +4549,10 @@ window.__ModuleLoader__.load({
       return Boolean(sessionId && ids.has(sessionId));
     }
 
-    /** Tombstone snapshot: chain links and archive state only, never task content. */
+    /** Tombstone snapshot: keep the task as it was so a deleted card can still be recalled. */
     function wfJobTombstoneOf(job, deletedAt) {
       if (!job) return null;
-      return {
-        id: job.id,
-        seq: job.seq,
-        workspaceId: job.workspaceId,
-        workspaceTitle: job.workspaceTitle,
-        status: job.status,
-        lang: job.lang,
-        sessionMode: job.sessionMode,
-        relation: job.relation,
-        inheritSessionId: job.inheritSessionId,
-        inheritJobId: job.inheritJobId,
-        afterJobId: job.afterJobId,
-        afterTaskId: job.afterTaskId,
-        afterSessionId: job.afterSessionId,
-        afterSessionTitle: job.afterSessionTitle,
-        sessionId: job.sessionId,
-        deletedAt: Number(deletedAt) || 0,
-      };
+      return { ...job, deletedAt: Number(deletedAt) || 0 };
     }
 
     function wfJobSeq(job) {
@@ -5301,11 +5284,9 @@ window.__ModuleLoader__.load({
           ? (wfSessionLabel(summary) || node.title || (sessionId ? sessionId.slice(-10) : ''))
           : (en ? 'Task ' : '任务 ') + wfJobSeq(job),
         relation: isSession ? '' : wfJobRelationLabel(job, opts.jobs, sessionsSnap, en),
-        prompt: deleted
-          ? (en ? 'This task was deleted.' : '该任务已删除。')
-          : (isSession
-            ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
-            : wfJobPromptText(job, en)),
+        prompt: isSession
+          ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
+          : wfJobPromptText(job, en),
       };
     }
 // ---- src/client/13-workspace-attachments.js ----

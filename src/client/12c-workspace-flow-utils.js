@@ -306,10 +306,8 @@
           ? (wfSessionLabel(summary) || node.title || (sessionId ? sessionId.slice(-10) : ''))
           : (en ? 'Task ' : '任务 ') + wfJobSeq(job),
         relation: isSession ? '' : wfJobRelationLabel(job, opts.jobs, sessionsSnap, en),
-        prompt: deleted
-          ? (en ? 'This task was deleted.' : '该任务已删除。')
-          : (isSession
-            ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
-            : wfJobPromptText(job, en)),
+        prompt: isSession
+          ? (missing ? (en ? 'This session no longer exists.' : '这个会话已不存在。') : sessionId)
+          : wfJobPromptText(job, en),
       };
     }

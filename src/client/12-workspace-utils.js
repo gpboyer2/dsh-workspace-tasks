@@ -322,27 +322,10 @@
       return Boolean(sessionId && ids.has(sessionId));
     }
 
-    /** Tombstone snapshot: chain links and archive state only, never task content. */
+    /** Tombstone snapshot: keep the task as it was so a deleted card can still be recalled. */
     function wfJobTombstoneOf(job, deletedAt) {
       if (!job) return null;
-      return {
-        id: job.id,
-        seq: job.seq,
-        workspaceId: job.workspaceId,
-        workspaceTitle: job.workspaceTitle,
-        status: job.status,
-        lang: job.lang,
-        sessionMode: job.sessionMode,
-        relation: job.relation,
-        inheritSessionId: job.inheritSessionId,
-        inheritJobId: job.inheritJobId,
-        afterJobId: job.afterJobId,
-        afterTaskId: job.afterTaskId,
-        afterSessionId: job.afterSessionId,
-        afterSessionTitle: job.afterSessionTitle,
-        sessionId: job.sessionId,
-        deletedAt: Number(deletedAt) || 0,
-      };
+      return { ...job, deletedAt: Number(deletedAt) || 0 };
     }
 
     function wfJobSeq(job) {
