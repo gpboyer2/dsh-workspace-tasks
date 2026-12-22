@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml/badge.svg)](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml)
 [![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/gpboyer2/dsh-workspace-tasks)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3fb950.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 中文 | [English](README.md) | [工作机制与架构原理](docs/MECHANISM.zh.md)
 
@@ -188,4 +188,4 @@ DSH 左侧栏底部（和「已定时」同一行区）有一个 **排队中** �
 
 ## 许可
 
-MIT —— 见 [LICENSE](LICENSE)。
+MITNC-1.0（MIT + NO CLAUDE）—— 见 [LICENSE](LICENSE)。

@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml/badge.svg)](https://github.com/gpboyer2/dsh-workspace-tasks/actions/workflows/test.yml)
 [![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-2f81f7)](https://github.com/gpboyer2/dsh-workspace-tasks)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3fb950.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 English | [中文](README.zh.md) | [Mechanism & Architecture](docs/MECHANISM.md)
 
@@ -187,4 +187,4 @@ Special thanks to [@youli42](https://github.com/youli42) as a major community co
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MITNC-1.0 (MIT + NO CLAUDE) — see [LICENSE](LICENSE).
