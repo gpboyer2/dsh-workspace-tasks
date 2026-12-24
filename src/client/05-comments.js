@@ -25,6 +25,39 @@
       return COMMENT_COLORS.find((c) => c.id === colorId) || COMMENT_COLORS[0];
     }
 
+    /** Whether a comment frame is a content-sized workspace lane. */
+    function isLaneComment(raw) {
+      if (!raw || typeof raw !== 'object') return false;
+      return raw.lane === true
+        || (typeof raw.id === 'string' && raw.id.startsWith('lane:'));
+    }
+
+    /** Stable comment-frame id for one workspace lane. */
+    function laneCommentId(workspaceId) {
+      return 'lane:' + (workspaceId || 'unknown');
+    }
+
+    /** Size limits and defaults for a note or workspace lane comment frame. */
+    function commentFrameSizeRules(isLane) {
+      const minW = isLane ? COMMENT_LANE_MIN_W : COMMENT_MIN_W;
+      const minH = isLane ? COMMENT_LANE_MIN_H : COMMENT_MIN_H;
+      return {
+        minW,
+        minH,
+        maxW: isLane ? Number.MAX_SAFE_INTEGER : COMMENT_MAX_W,
+        maxH: isLane ? Number.MAX_SAFE_INTEGER : COMMENT_MAX_H,
+        defaultW: Math.max(COMMENT_DEFAULT_W, minW),
+        defaultH: Math.max(COMMENT_DEFAULT_H, minH),
+      };
+    }
+
+    /** Clamp one comment-frame dimension; non-finite input falls back. */
+    function clampCommentDimension(value, fallback, min, max) {
+      return typeof value === 'number' && Number.isFinite(value)
+        ? Math.max(min, Math.min(max, Math.round(value)))
+        : fallback;
+    }
+
     function normalizeCommentsUI(rawComments) {
       if (!Array.isArray(rawComments) || !rawComments.length) return [];
       const out = [];
@@ -35,14 +68,12 @@
         const id = typeof c.id === 'string' && c.id.trim() ? c.id.trim().slice(0, 80) : ('cm-' + i);
         if (seen.has(id)) continue;
         seen.add(id);
+        const lane = isLaneComment({ id, lane: c.lane });
+        const rules = commentFrameSizeRules(lane);
         const x = typeof c.x === 'number' && Number.isFinite(c.x) ? Math.round(c.x) : 0;
         const y = typeof c.y === 'number' && Number.isFinite(c.y) ? Math.round(c.y) : 0;
-        const w = typeof c.w === 'number' && Number.isFinite(c.w)
-          ? Math.max(COMMENT_MIN_W, Math.min(4000, Math.round(c.w)))
-          : COMMENT_DEFAULT_W;
-        const h = typeof c.h === 'number' && Number.isFinite(c.h)
-          ? Math.max(COMMENT_MIN_H, Math.min(4000, Math.round(c.h)))
-          : COMMENT_DEFAULT_H;
+        const w = clampCommentDimension(c.w, rules.defaultW, rules.minW, rules.maxW);
+        const h = clampCommentDimension(c.h, rules.defaultH, rules.minH, rules.maxH);
         const color = COMMENT_COLORS.some((p) => p.id === c.color) ? c.color : 'blue';
         const fontSize = Object.prototype.hasOwnProperty.call(COMMENT_FONT_SIZES, c.fontSize) ? c.fontSize : 'md';
         out.push({
@@ -56,6 +87,7 @@
           color,
           fontSize,
           zoomScale: c.zoomScale !== false,
+          ...(lane ? { lane: true } : {}),
         });
       }
       return out;
@@ -129,22 +161,23 @@
     /** Compute `{ x, y, w, h }` when resizing a comment box from any edge or corner (`w`/`e`/`s`/`n`/`nw`/`ne`/`sw`/`se`). */
     function resizeCommentBox(orig, dir, dx, dy) {
       const d = String(dir || 'se');
+      const rules = commentFrameSizeRules(isLaneComment(orig));
       let x = orig.x;
       let y = orig.y;
       let w = orig.w;
       let h = orig.h;
       if (d.includes('e')) {
-        w = Math.max(COMMENT_MIN_W, Math.min(4000, Math.round(orig.w + dx)));
+        w = clampCommentDimension(orig.w + dx, orig.w, rules.minW, rules.maxW);
       } else if (d.includes('w')) {
         const right = orig.x + orig.w;
-        w = Math.max(COMMENT_MIN_W, Math.min(4000, Math.round(orig.w - dx)));
+        w = clampCommentDimension(orig.w - dx, orig.w, rules.minW, rules.maxW);
         x = right - w;
       }
       if (d.includes('s')) {
-        h = Math.max(COMMENT_MIN_H, Math.min(4000, Math.round(orig.h + dy)));
+        h = clampCommentDimension(orig.h + dy, orig.h, rules.minH, rules.maxH);
       } else if (d.includes('n')) {
         const bottom = orig.y + orig.h;
-        h = Math.max(COMMENT_MIN_H, Math.min(4000, Math.round(orig.h - dy)));
+        h = clampCommentDimension(orig.h - dy, orig.h, rules.minH, rules.maxH);
         y = bottom - h;
       }
       return { x, y, w, h };
@@ -181,6 +214,8 @@
           while (usedIds && usedIds.has('cm-' + seq)) seq += 1;
           id = 'cm-' + seq;
         }
+        const lane = isLaneComment(raw) || isLaneComment(prev) || isLaneComment({ id });
+        const rules = commentFrameSizeRules(lane);
         const matched = Array.isArray(raw.nodeIds) && raw.nodeIds.length
           ? raw.nodeIds.map((nid) => nodeById.get(nid)).filter(Boolean)
           : [];
@@ -207,18 +242,18 @@
         } else if (prev) {
           x = typeof raw.x === 'number' && Number.isFinite(raw.x) ? Math.round(raw.x) : prev.x;
           y = typeof raw.y === 'number' && Number.isFinite(raw.y) ? Math.round(raw.y) : prev.y;
-          w = typeof raw.w === 'number' && Number.isFinite(raw.w) ? Math.max(COMMENT_MIN_W, Math.min(4000, Math.round(raw.w))) : prev.w;
-          h = typeof raw.h === 'number' && Number.isFinite(raw.h) ? Math.max(COMMENT_MIN_H, Math.min(4000, Math.round(raw.h))) : prev.h;
+          w = clampCommentDimension(raw.w, prev.w, rules.minW, rules.maxW);
+          h = clampCommentDimension(raw.h, prev.h, rules.minH, rules.maxH);
         } else if (typeof raw.x === 'number' && Number.isFinite(raw.x) && typeof raw.y === 'number' && Number.isFinite(raw.y)) {
           x = Math.round(raw.x);
           y = Math.round(raw.y);
-          w = typeof raw.w === 'number' && Number.isFinite(raw.w) ? Math.max(COMMENT_MIN_W, Math.min(4000, Math.round(raw.w))) : COMMENT_DEFAULT_W;
-          h = typeof raw.h === 'number' && Number.isFinite(raw.h) ? Math.max(COMMENT_MIN_H, Math.min(4000, Math.round(raw.h))) : COMMENT_DEFAULT_H;
+          w = clampCommentDimension(raw.w, rules.defaultW, rules.minW, rules.maxW);
+          h = clampCommentDimension(raw.h, rules.defaultH, rules.minH, rules.maxH);
         } else {
           x = noteBaseX + noteIdx * (COMMENT_DEFAULT_W + 24);
           y = noteBaseY;
-          w = COMMENT_DEFAULT_W;
-          h = COMMENT_DEFAULT_H;
+          w = rules.defaultW;
+          h = rules.defaultH;
           noteIdx += 1;
         }
         const defaultColor = 'blue';
@@ -242,6 +277,7 @@
           color,
           fontSize,
           zoomScale,
+          ...(lane ? { lane: true } : {}),
         };
       };
 

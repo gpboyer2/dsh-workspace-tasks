@@ -24,6 +24,10 @@
     const COMMENT_MIN_H = 96;
     const COMMENT_DEFAULT_W = 260;
     const COMMENT_DEFAULT_H = 148;
+    const COMMENT_MAX_W = 4000;
+    const COMMENT_MAX_H = 4000;
+    const COMMENT_LANE_MIN_W = 180;
+    const COMMENT_LANE_MIN_H = 220;
     const COMMENT_HEADER_H = 30;
     const COMMENT_COLORS = [
       { id: 'gray', accent: '#8a8f98', border: 'rgba(138,143,152,0.52)', bg: 'rgba(138,143,152,0.08)', headBg: 'rgba(138,143,152,0.16)' },

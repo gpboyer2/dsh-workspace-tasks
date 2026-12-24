@@ -3164,6 +3164,59 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
   assert.ok(upCurve.c1y < upCurve.y1 && upCurve.c2y > upCurve.y2, 'the upward arrow bends toward adjacent card edges');
 });
 
+test('task flow lane frames keep their own content size across normalize, resize and merge', () => {
+  const wide = client.normalizeCommentsUI([
+    { id: 'lane:w1', x: 0, y: 0, w: 6200, h: 5200, title: 'One', color: 'gray', zoomScale: true, lane: true },
+    { id: 'lane:w2', x: 0, y: 0, w: 200, h: 40, title: 'Two', color: 'gray' },
+    { id: 'cm-1', x: 0, y: 0, w: 9999, h: 9999, title: 'note', color: 'gray' },
+  ]);
+  assert.equal(wide[0].w, 6200, 'a large workspace lane is not clipped to 4000');
+  assert.equal(wide[0].h, 5200);
+  assert.equal(wide[0].lane, true);
+  assert.equal(wide[1].h, 220, 'a lane stays at or above the minimum height');
+  assert.equal(wide[1].lane, true, 'a lane frame is recognized by its id even without the flag');
+  assert.equal(wide[2].h, 4000, 'ordinary notes still keep the note cap');
+  assert.equal(wide[2].lane, undefined);
+
+  const defaults = client.normalizeCommentsUI([
+    { id: ' lane:w3 ', title: 'Three' },
+  ]);
+  assert.equal(defaults[0].id, 'lane:w3');
+  assert.equal(defaults[0].h, 220, 'a lane without a height falls back to its own minimum');
+  assert.equal(defaults[0].lane, true, 'a trimmed lane id still marks the frame');
+
+  const resized = client.resizeCommentBox(
+    { id: 'lane:w1', x: 0, y: 0, w: 4200, h: 4200 },
+    'se',
+    100,
+    100,
+  );
+  assert.equal(resized.w, 4300, 'a workspace lane can resize past the note cap');
+  assert.equal(resized.h, 4300);
+  const shrunk = client.resizeCommentBox(
+    { id: 'lane:w2', x: 100, y: 100, w: 200, h: 300 },
+    'nw',
+    30,
+    200,
+  );
+  assert.deepEqual({ ...shrunk }, { x: 120, y: 180, w: 180, h: 220 });
+  const noteResized = client.resizeCommentBox({ id: 'cm-1', x: 0, y: 0, w: 300, h: 300 }, 'se', 5000, 5000);
+  assert.equal(noteResized.w, 4000, 'ordinary notes still resize under the note cap');
+  assert.equal(noteResized.h, 4000);
+
+  const merged = client.mergeCommentsForDoc(
+    [],
+    [{ id: 'lane:w4', x: 0, y: 0, w: 6200, h: 5200, title: 'Merged', body: '' }],
+    [],
+    [],
+    false,
+    false,
+  );
+  assert.equal(merged[0].w, 6200, 'merging keeps a lane frame at its content size');
+  assert.equal(merged[0].h, 5200);
+  assert.equal(merged[0].lane, true, 'merging preserves the lane frame marker');
+});
+
 test('task flow aligns branched rows so cross-branch wait links do not cross', () => {
   const jobs = [
     { id: 'j37', seq: 37, workspaceId: 'w1', status: 'done', sessionMode: 'new', relation: 'now' },
