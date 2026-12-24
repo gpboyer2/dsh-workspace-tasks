@@ -5361,17 +5361,18 @@ window.__ModuleLoader__.load({
           bandX += bandWidth + WF_FLOW_BAND_GAP;
         }
         const laneNodes = Array.from(byComp.values()).flat();
-        const laneWidth = WF_FLOW_LANE_PAD * 2 + Math.max(0, bandX - WF_FLOW_BAND_GAP);
-        const laneHeight = WF_FLOW_LANE_TOP + maxBandHeight + WF_FLOW_LANE_BOTTOM;
+        const laneWidth = Math.max(COMMENT_LANE_MIN_W, WF_FLOW_LANE_PAD * 2 + Math.max(0, bandX - WF_FLOW_BAND_GAP));
+        const laneHeight = Math.max(COMMENT_LANE_MIN_H, WF_FLOW_LANE_TOP + maxBandHeight + WF_FLOW_LANE_BOTTOM);
         let title = typeof opts.workspaceLabel === 'function' ? String(opts.workspaceLabel(wsId) || '') : '';
         if (!title) {
           const named = laneNodes.find((n) => n.kind === 'job' && n.job && n.job.workspaceTitle);
           title = named ? String(named.job.workspaceTitle) : (wsId ? String(wsId).slice(-8) : String(opts.unknownLabel || ''));
         }
         comments.push({
-          id: 'lane:' + (wsId || 'unknown'),
+          id: laneCommentId(wsId),
           x: cursorX, y: 0, w: laneWidth, h: laneHeight,
           title, body: '', color: 'gray', fontSize: 'sm', zoomScale: true,
+          lane: true,
         });
         cursorX += laneWidth + WF_FLOW_LANE_GAP_X;
       }
@@ -8956,6 +8957,7 @@ window.__ModuleLoader__.load({
         const p = pointTo(e);
         commentResize.current = {
           id: cm.id,
+          lane: isLaneComment(cm),
           dir: dir || 'se',
           startX: p.x,
           startY: p.y,
@@ -9629,7 +9631,7 @@ window.__ModuleLoader__.load({
             rs.moved = true;
           }
           const nextRect = resizeCommentBox(
-            { x: rs.origX, y: rs.origY, w: rs.origW, h: rs.origH },
+            { id: rs.id, lane: rs.lane, x: rs.origX, y: rs.origY, w: rs.origW, h: rs.origH },
             rs.dir,
             dx,
             dy,

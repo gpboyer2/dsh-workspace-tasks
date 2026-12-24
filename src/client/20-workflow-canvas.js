@@ -1868,6 +1868,7 @@
         const p = pointTo(e);
         commentResize.current = {
           id: cm.id,
+          lane: isLaneComment(cm),
           dir: dir || 'se',
           startX: p.x,
           startY: p.y,
@@ -2541,7 +2542,7 @@
             rs.moved = true;
           }
           const nextRect = resizeCommentBox(
-            { x: rs.origX, y: rs.origY, w: rs.origW, h: rs.origH },
+            { id: rs.id, lane: rs.lane, x: rs.origX, y: rs.origY, w: rs.origW, h: rs.origH },
             rs.dir,
             dx,
             dy,

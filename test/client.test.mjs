@@ -3120,6 +3120,8 @@ test('task flow includes all tasks, prerequisites, sessions and wait/queue arrow
   assert.equal(flow.nodes.length, graph.nodes.length, 'every node is placed once');
   assert.equal(flow.comments.length, 2, 'one lane frame per workspace');
   assert.equal(flow.comments.map((c) => c.title).join(','), 'One,Two');
+  assert.ok(flow.comments.every((c) => c.lane === true), 'lane frames carry the lane marker');
+  assert.ok(flow.comments.every((c) => c.w >= 180 && c.h >= 220), 'lane frames use at least the lane minimum size');
   assert.ok(flow.comments[1].x > flow.comments[0].x, 'lanes sit side by side');
   assert.equal(flow.edges.length, graph.edges.length);
   assert.ok(flow.edges.every((e) => e.from && e.to && e.type === 'prompt' && e.id));
