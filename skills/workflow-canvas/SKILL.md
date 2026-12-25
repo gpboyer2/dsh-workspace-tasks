@@ -45,7 +45,7 @@ The sidebar tab's main flow is session tasks: pick a workspace, then sessions (a
    - `task`: overrides entry `task` for this run.
    - `retryFailed: true` / `fromNodes: [...]`: reuses succeeded outputs and re-runs failed/empty/user-stopped/target nodes + downstream. Automatically **inherits the prior run's effective `task`** unless a new `task` is passed or canvas `plan.task` changed (in which case stale cache is discarded).
    - `reset: true`: discards paused run and restarts (`clearMemory: true` also forgets saved `keepSession` child IDs).
-   - `cancel: true`: terminates active or paused (`need-lead`) run cleanly. Users can also stop a single stalled node from the canvas (`⏹` / `/canvas-stop <nodeId>`) without aborting parallel siblings; stopped nodes show neutral `stopped` status and can be re-run via `retryFailed: true`.
+   - `cancel: true`: terminates active or paused (`need-lead`) run cleanly. Users can also stop a single stalled node from the canvas (`⏹`) without aborting parallel siblings; stopped nodes show neutral `stopped` status and can be re-run via `retryFailed: true`.
 4. **Lead handover**:
    - **Intermediate Lead** (`status: "need-lead"`): complete the step yourself, then call `canvas_workflow({ leadResult: "..." })`. While paused, downstream edits (sidebar or `canvas_patch`) preserve completed upstream outputs and apply on resume; editing completed upstream, entry `task`, global `refs`, preset, or deleting the waiting Lead resets to `idle`.
    - **Terminal Lead** (`status: "done"` + `finalLead`): reply directly to the user — no extra callback.

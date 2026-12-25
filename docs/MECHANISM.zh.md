@@ -10,7 +10,7 @@
 
 插件由两部分组成：
 - **客户端（`client.js`）**：挂载在 DSH 右侧边栏的 `Workflow` 标签页（`keepMounted: true` 且按 `sessionId` 设 `key` 隔离，收起侧边栏时保留画布状态），负责图形编辑、跨会话实时预设同步、通过可选 `modelDirectories` 服务与 DSH 设置页模型目录实时同步（回退 `remote.models.catalog()`）、全局布局偏好、`rAF` 流畅渲染、可见性自适应轮询与实时状态渲染。
-- **Host 侧（`index.js` + `lib/*.js`：`graph` / `presets` / `telemetry` / `state` / `store` / `spawn` / `executor` / `context` / `tools`）**：注册技能 `workflow-canvas`、精简会话级强上下文注入 `systemPrompt.context`、两条命令（`/canvas-sync` 与 `/canvas-stop`），以及 5 个工具（`canvas_inspect`、`canvas_preset`、`canvas_generate`、`canvas_patch`、`canvas_workflow`），负责真实调度子代理、上游超长输出头尾智能裁剪、只读节点瞬态错误自动退避重试、统一中止、LRU 内存/磁盘清理与原子持久化。
+- **Host 侧（`index.js` + `lib/*.js`：`graph` / `presets` / `telemetry` / `state` / `store` / `spawn` / `executor` / `context` / `tools` / `actions`）**：注册技能 `workflow-canvas`、精简会话级强上下文注入 `systemPrompt.context`、两条供画布同步/停止按钮使用的内部 POST 接口（不注册斜杠命令），以及 5 个工具（`canvas_inspect`、`canvas_preset`、`canvas_generate`、`canvas_patch`、`canvas_workflow`），负责真实调度子代理、上游超长输出头尾智能裁剪、只读节点瞬态错误自动退避重试、统一中止、LRU 内存/磁盘清理与原子持久化。
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
     end
 
     subgraph Host["Host 插件 (index.js)"]
-        Sync["/canvas-sync & /canvas-stop"]
+        Sync["画布同步/停止接口\n(无斜杠命令)"]
         Store["原子持久化\n.workflow-canvas-state.json"]
         Tools["canvas_inspect / preset / generate / patch"]
         Exec["canvas_workflow\nDAG 波次执行器"]
@@ -30,7 +30,7 @@ flowchart LR
     end
 
     UI <--> LS
-    UI -- "启用 / 同步 / 终止\n/canvas-sync & /canvas-stop" --> Sync
+    UI -- "启用 / 同步 / 终止\n内部 POST 接口" --> Sync
     Sync --> Store
     Tools -- "写入 .dsh/canvas/<sid>.json" --> Poll
     Poll -- "时间戳比对 + merge 保留排版" --> UI
@@ -41,9 +41,9 @@ flowchart LR
 ```
 
 ### 双向同步与防覆盖机制
-1. **画布 → Host（`pushPlan` → `/canvas-sync`）**：
-   - 用户点击 **● 已启用**、手动点击 `↥ 同步`，或在已启用且有未同步改动（`dirty`）且当前未处于运行态（`running`）时发送新消息触发轮次切换，客户端会把当前有效执行计划编码后通过 `/canvas-sync` 推送给 Host；
-   - Host 存入 LRU 封顶的 `canvasBySession`，并通过唯一临时文件 `writeFileAtomic` **原子落盘**到 `<DSH_PROFILE_DIR>/.workflow-canvas-state.json`；若当前正暂停在中间 Lead 步骤，`/canvas-sync` 与 `canvas_patch` 均通过 `reconcilePausedLeadState` 校验并热合并：仅修改/增删下游节点与连线、Lead 描述或注释时**完整保留已完成上游结果与 `waitingLead`** 并刷新 `.run.json`，而改到已完成上游节点、总任务、预设或删除待拍板 Lead 时自动清空回 `idle`。
+1. **画布 → Host（`pushPlan` → `POST /api/workflow-canvas/sync`）**：
+   - 用户点击 **● 已启用**、手动点击 `↥ 同步`，或在已启用且有未同步改动（`dirty`）且当前未处于运行态（`running`）时发送新消息触发轮次切换，客户端会把当前有效执行计划通过内部同步接口推送给 Host；
+   - Host 存入 LRU 封顶的 `canvasBySession`，并通过唯一临时文件 `writeFileAtomic` **原子落盘**到 `<DSH_PROFILE_DIR>/.workflow-canvas-state.json`；若当前正暂停在中间 Lead 步骤，内部同步接口与 `canvas_patch` 均通过 `reconcilePausedLeadState` 校验并热合并：仅修改/增删下游节点与连线、Lead 描述或注释时**完整保留已完成上游结果与 `waitingLead`** 并刷新 `.run.json`，而改到已完成上游节点、总任务、预设或删除待拍板 Lead 时自动清空回 `idle`。
 2. **Host → 画布（原子桥接文件 + 可见性感知 `stat` 轮询）**：
    - 当对话调用 `canvas_generate` 或 `canvas_patch` 时，Host 更新 `canvasBySession` 并通过 `writeFileAtomic` 原子写入 `<workspace>/.dsh/canvas/<safeSessionId>.json`（单调递增时间戳 `at`）；
    - 客户端面板先通过 `remote.workspaceFiles.stat` 比对不透明 `version` 指纹（未变更或不存在时 0 次 `read` 与 `JSON.parse`），且在右侧边栏折叠、切 Tab 或切会话时依据 `[data-dockkit-content]` 的 `aria-hidden`/`inert` 完全暂停轮询、展开第 0 帧通过 `MutationObserver` 立即唤醒，启用/运行态 1.5s、空闲禁用态 4s；
@@ -66,7 +66,7 @@ flowchart LR
      - 遇到**条件节点（`kind: "condition"`）**时，以轻量只读模式（`minimal`）+ 严格结构化 `outputSchema` 判断命中分支（支持默认 `if/else`、任意多路 `switch/case` 单选与 `multiMatch` 多选并行），随即阻断未命中出边并用祖先感知 BFS 剪枝未命中分支（包括防止上游 `session-ref` 侧线绕过条件）；若所有分支均未命中或条件节点自身失败，则绝不瞎猜分支，直接跳过中间分支转交最近下游 Lead（无下游 Lead 时熔断暂停）；
      - 遇到命中的**受控回环边（`loop: true, maxIterations: 1–10`）**时（`multiMatch` 下回环优先）：若未超单环上限与全局安全上限（`20` 次），精准重置 `descendants(入口) ∩ ancestors(条件)` 环内节点的运行状态（环外旁路不受影响），把打回理由注入回环入口（同时支持子代理与 `Lead` 节点），并在入口上一轮执行健康时自动复用其热子会话发送增量修正提示词（**与记忆钉选 `memoryChildId` 的优先级**：首轮优先进入钉选/记忆会话；若首轮健康完成，重试轮复用同一热会话发送增量修正；若首轮崩溃、空输出或热会话被 Host 拒绝，则该重试轮跳过 `memoryChildId`/`keepSession` 改开干净新会话带完整背景与打回理由重做，避免在损坏上下文里死循环）；若达到上限则熔断停止回跳，汇总 `1..N` 轮失败理由转交最近下游 Lead 拍板；
      - 遇到**中间 Lead 节点**（支持 `Lead → Lead` 阶段串联）时暂停并返回 `status: "need-lead"`；遇到**末尾终审 Lead**（无剩余下游）时直接一步返回 `status: "done"` 与 `finalLead`，无需多余回调轮次；
-   - 支持 **`retryFailed: true`** 或 **`fromNodes: [...]`** 局部重跑：若画布原任务未改且未传入新 `task`，自动继承上次生效的覆盖任务（`effectiveTask`）并复用已成功节点的缓存结果（若画布任务变更或传入新 `task`，自动作废旧缓存）；同时 `briefFor` 会把总任务与全局约束一并下发到下游节点。传 `reset: true` 则从头重跑；传 **`cancel: true`** 或通过画布 **`⏹ 终止`** 触发并发命令 **`/canvas-stop`**（亦对齐 DSH 原生聊天停止按钮）时，立即调用 `subagents.interrupt(cid, { kind: 'user' })`、`drainDescendants([rootAgent])` 与 `rootAgent.cancel({ kind: 'user' }, { keepInbox: true })`，以 `abortPromise` 秒级跳出并发池、阻止拉起备用模型重试，同时保留已完成节点缓存并清空 `waitingLead` / `.run.json`；传入节点 ID 的 **`/canvas-stop <nodeId>`**（对应卡片单节点 `⏹`）则仅中止目标节点并标记中性 `stopped` 状态，阻断其出边经 `recomputeBranchPrune` 剪枝独享下游，让并行兄弟分支继续运行并保存缓存。
+   - 支持 **`retryFailed: true`** 或 **`fromNodes: [...]`** 局部重跑：若画布原任务未改且未传入新 `task`，自动继承上次生效的覆盖任务（`effectiveTask`）并复用已成功节点的缓存结果（若画布任务变更或传入新 `task`，自动作废旧缓存）；同时 `briefFor` 会把总任务与全局约束一并下发到下游节点。传 `reset: true` 则从头重跑；传 **`cancel: true`** 或通过画布 **`⏹ 终止`** 触发并发的内部停止接口（亦对齐 DSH 原生聊天停止按钮）时，立即调用 `subagents.interrupt(cid, { kind: 'user' })`、`drainDescendants([rootAgent])` 与 `rootAgent.cancel({ kind: 'user' }, { keepInbox: true })`，以 `abortPromise` 秒级跳出并发池、阻止拉起备用模型重试，同时保留已完成节点缓存并清空 `waitingLead` / `.run.json`；内部停止接口传入节点 ID 时（对应卡片单节点 `⏹`）则仅中止目标节点并标记中性 `stopped` 状态，阻断其出边经 `recomputeBranchPrune` 剪枝独享下游，让并行兄弟分支继续运行并保存缓存。
 
 ```mermaid
 sequenceDiagram
@@ -124,7 +124,7 @@ sequenceDiagram
 3. **Lead「待拍板」权威状态、禁用态隔离、统一终止与执行复盘**：优先以 `.run.json` 报告的权威状态为准（`need-lead` 高亮 **`⏸ 待拍板`**，`halted` / `done` / `idle` 绝不误回弹锁死），仅在缺失 `.run.json` 时回退到前向边启发式推导；画布未启用（`!enabled`）时主对话的普通任务绝不会点亮 `⏹ 终止` 或入口 Lead 运行态；左上角 **`⏹ 终止`** 按钮常态可见（空闲灰标、启用且运行或待拍板时亮红）；左下角 **复盘** 胶囊同样常驻可见（运行前呈灰色，运行后亮起并同步 `⋯ → 📊 执行复盘` 展示本地统计与一键导出 Markdown）。
 4. **终审 Lead 交付语义**：流程停在终审 Lead 时，`.run.json` 写入 `delivery`（`pending` → `delivered` / `aborted` / `failed` / `incomplete` / `empty` / `unknown`）。Host 在该根 Agent 进入 `idle` 后读取根回合 `turn/end.reason` 判定（`delivered` 还要求最终 assistant 文本非空），因此 Lead 会先显示 **交付中**，真正写完才变绿。交付期间入口显示 **等待本轮回复** 且不提供任何 `⏹`；终态运行不再暴露节点级/全局停止，残留的 `running` 节点会按已发布的 summary 状态收口。交付完成后用 `turn/end.time` 扩展 summary 总时长与终审 Lead 耗时，冷恢复不会把停机时间计入。
 5. **一键直达真实子对话**：点击任意子代理节点左下角状态胶囊（如 `进行中 ↗` / `已完成 ↗`），客户端调用 `sidebarRight.openResource('dsh-resource://subagentchat/session/<childId>?parent=<sessionId>&mode=<mode>', { kind: 'subagentchat', preferNewPane: true })`，直接在新侧边窗格打开该子代理的真实对话记录。
-6. **分组注释框与独立便签**：注释元数据通过 `/canvas-sync` 与 `.dsh/canvas/<sid>.json` 在端到端间同步（AI 侧仅读写语义字段 `id` / `title` / `body` / `color` / `fontSize` / `nodeIds`，绝不参与 DAG 执行或消耗子代理 Token）。新建注释默认蓝色；框选或点击标题可选中（蓝色描边），`Delete` 删除选中注释。
+6. **分组注释框与独立便签**：注释元数据通过内部同步接口与 `.dsh/canvas/<sid>.json` 在端到端间同步（AI 侧仅读写语义字段 `id` / `title` / `body` / `color` / `fontSize` / `nodeIds`，绝不参与 DAG 执行或消耗子代理 Token）。新建注释默认蓝色；框选或点击标题可选中（蓝色描边），`Delete` 删除选中注释。
 
 ---
 

@@ -19,6 +19,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ### Changed
 
+- **Removed the canvas slash commands**: `canvas-sync` and `canvas-stop` are no longer registered, so they disappear from the composer command menu and chat log. The canvas Enable / Sync / Stop buttons keep working through the plugin's internal Host routes.
 - **Independent project**: the customized workspace-task work is now maintained as `dsh-workspace-tasks`, deeply customized from [@Wasabi2575](https://github.com/Wasabi2575)'s [dsh-workflow-canvas](https://github.com/Wasabi2575/dsh-workflow-canvas). Thanks to the original author.
 - **Workspace session tasks** are the main flow; the original visual workflow canvas remains available as **Advanced canvas**, and existing legacy storage/tab identifiers are kept so saved tasks, attachments and preferences survive the rename.
 - **Docs & test cases**: business-line test-case CSVs now use Chinese names (the layout gate allows this exception), and the mechanism/detail docs describe the workspace-task main flow while keeping the advanced canvas and original-project credit.
