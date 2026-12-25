@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply, orderNodes, upstreamOf, downstreamLabels, parsePayload, clipUpstreamOutput, briefFor, normalizeMaxIterations, extractJsonObjects, parseStrictJsonObject, parseStrictConditionJson, parseConditionDecision, clipSafeSlice, withoutEntry, analyzeCanvasWarnings, normalizeCanvas, applyPatch, inspectPlan, syncPresetsCatalog, handleCanvasPreset, sessionIdFromContext, buildActiveCanvasContext, isPermissionFailure, isTransientFailure, safeSessionFileBase, writeFileAtomic, pruneMapLRU, touchMapLRU, cleanupStaleCanvasFiles, buildRunSummarySnapshot, abortSessionRun, abortSessionNode, loopMemberIds, validateLoopEdges, executePlan } from '../index.js';
 import { deliveryBySession } from '../lib/state.js';
+import { createCanvasActions } from '../lib/actions.js';
 
 test('withoutEntry strips the entry Lead', () => {
   const nodes = [
@@ -751,25 +752,13 @@ test('clearMemory forgets saved keepSession child sessions and active context pr
       },
     },
   };
-  let syncHandler = null;
-  apply({
-    inject(services, cb) {
-      if (services.includes('commands')) {
-        cb({
-          commands: { register(cmd) { if (cmd.name === 'canvas-sync') syncHandler = cmd.handler; } },
-          effect(fn) { fn(); },
-        });
-      }
-    },
-  });
-
   const sid = 's-mem-confirm';
   const plan = {
     task: '记忆测试',
     nodes: [{ id: 'm1', kind: 'agent', label: '记忆节点', role: '记住内容', keepSession: true }],
     edges: [{ from: 'lead', to: 'm1', type: 'prompt' }],
   };
-  syncHandler({ agent: { id: sid }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan })) });
+  createCanvasActions(scope).sync(sid, encodeURIComponent(JSON.stringify({ enabled: true, plan })));
 
   // Before first run: no saved memory yet -> no memory confirmation line
   assert.equal(buildActiveCanvasContext(sid).includes('clearMemory'), false);
@@ -2141,7 +2130,7 @@ test('structured standard node 1-shot JSON rescue, noSchema guard on writable/ma
   assert.equal(callsB[1].childId, null);
 });
 
-test('abortSessionNode & /canvas-stop <nodeId>: surgically stops one hanging node, preserves parallel sibling & cache, skips fallback/downstream, and recovers via retryFailed', async () => {
+test('abortSessionNode & the single-node stop route: surgically stops one hanging node, preserves parallel sibling & cache, skips fallback/downstream, and recovers via retryFailed', async () => {
   const sid = 's-stop-one-' + Date.now();
   const spawned = [];
   const interrupted = [];

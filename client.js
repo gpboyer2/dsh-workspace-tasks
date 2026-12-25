@@ -3859,7 +3859,7 @@ window.__ModuleLoader__.load({
     }
 
 // ---- src/client/11-storage.js ----
-    // === SECTION: prefs-storage — cut/fx/parallel prefs, shortcuts, zoom math, presets, doc storage, sessionFace ===
+    // === SECTION: prefs-storage — cut/fx/parallel prefs, shortcuts, zoom math, presets, doc storage ===
     function loadCutMode() {
       try {
         return window.localStorage.getItem(STORAGE_PREFIX + 'cut') !== 'off';
@@ -4252,18 +4252,6 @@ window.__ModuleLoader__.load({
         }
       }
     }
-
-    function sessionFace(sessionId) {
-      try {
-        const sessions = hostCtx && hostCtx.sessions;
-        if (!sessions || typeof sessions.binding !== 'function' || !sessionId) return undefined;
-        const binding = sessions.binding(sessionId);
-        return binding && binding.session;
-      } catch (_e) {
-        return undefined;
-      }
-    }
-
 // ---- src/client/12-workspace-utils.js ----
     /** @file 工作区会话任务的公共工具函数。 */
 
@@ -4954,6 +4942,36 @@ window.__ModuleLoader__.load({
         return id;
       }
       return '';
+    }
+
+    /** Live session interface for one session id; undefined while unavailable. */
+    function wfSessionFace(sessionId) {
+      try {
+        const sessions = wfGetSessionsSvc();
+        if (!sessions || typeof sessions.binding !== 'function' || !sessionId) return undefined;
+        const binding = sessions.binding(sessionId);
+        return binding && binding.session;
+      } catch (_e) {
+        return undefined;
+      }
+    }
+
+    /** POST to an internal workflow-canvas route and normalize the JSON result. */
+    function wfPostCanvasAction(action, body) {
+      try {
+        const url = new URL('api/workflow-canvas/' + action, document.baseURI).href;
+        return fetch(url, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }).then((res) => res.json().then(
+          (data) => (res.ok && data && data.ok === true ? data : { ok: false, text: data && data.text ? String(data.text) : '' }),
+          () => ({ ok: false, text: '' }),
+        )).catch(() => ({ ok: false, text: '' }));
+      } catch (_e) {
+        return Promise.resolve({ ok: false, text: '' });
+      }
     }
 // ---- src/client/12b-workspace-model-utils.js ----
     /** @file 会话任务的模型能力公共工具。 */
@@ -7591,13 +7609,10 @@ window.__ModuleLoader__.load({
       });
 
       // === SECTION: wc-host-sync — publish/sync to host, turn-start sync, live node status ===
-      // Publishing renders a command card in chat (`recordInput: false` only omits the
-      // encoded payload args from history), so it only runs on enable, preset/import/clear,
-      // manual Sync, Entry Run, or turn-start when `enabled && dirty`.
+
+      // Posts the plan to the internal Host route on enable, preset/import/clear, manual Sync, Entry Run, or dirty turn start.
       const pushPlan = (nextEnabled, overrideNodes, overrideEdges, overrideParallel, overrideComments, syncOpts) => {
         try {
-          const face = sessionFace(sessionId);
-          if (!face || typeof face.command !== 'function') { flash(t('syncFailed')); return Promise.resolve(false); }
           const curNodes = Array.isArray(overrideNodes) ? overrideNodes : nodesRef.current;
           const curEdges = Array.isArray(overrideEdges) ? overrideEdges : edgesRef.current;
           const curComments = Array.isArray(overrideComments) ? overrideComments : commentsRef.current;
@@ -7630,9 +7645,8 @@ window.__ModuleLoader__.load({
             && !presetChanged
             && curNodes.some((n) => n && n.id === waitingLeadId && n.kind === 'lead'),
           );
-          const line = '/canvas-sync ' + encodeURIComponent(JSON.stringify(wireObj));
           const hasStandardAgent = nextEnabled && curNodes.some((n) => n && n.kind !== 'lead' && n.kind !== 'condition' && (n.preset || 'standard') !== 'minimal');
-          return face.command(line).then((ack) => {
+          return wfPostCanvasAction('sync', { sessionId, payload: wireObj }).then((ack) => {
             if (ack && ack.ok) {
               lastSync.current = sig;
               lastSyncedPresetsRef.current = presetsSig;
@@ -7674,7 +7688,7 @@ window.__ModuleLoader__.load({
           lang,
         });
         if (btn.disabled) { flash(btn.title); return; }
-        const face = sessionFace(sessionId);
+        const face = wfSessionFace(sessionId);
         const canPrompt = Boolean(face && typeof face.prompt === 'function');
         const canConvSend = Boolean(hostCtx && hostCtx.conversation && typeof hostCtx.conversation.send === 'function');
         if (!canPrompt && !canConvSend) { flash(t('runSendUnavailable')); return; }
@@ -7718,14 +7732,7 @@ window.__ModuleLoader__.load({
         }
       };
 
-      /**
-       * Unified Stop action for both in-flight executions (#11) and paused Lead gates (#13),
-       * using DSH 0.3.0-rc.1 verified APIs:
-       *   - `face.command('/canvas-stop')` (executes concurrently even while running; triggers
-       *     backend `subagents.interrupt` + `drainDescendants([agent])` + `agent.cancel` + clears waitingLead)
-       *   - `remote.subagents.interruptByUser(childId)` for every live subagent
-       *   - `face.cancel()` / `remote.session.cancel({ sessionId })` for the root session turn
-       */
+      /** Unified stop for in-flight canvas runs and paused Lead gates. */
       const stopWorkflow = async () => {
         if (stoppingRef.current) return;
         stoppingRef.current = true;
@@ -7769,13 +7776,11 @@ window.__ModuleLoader__.load({
             }
           }
 
-          const face = sessionFace(sessionId);
+          const face = wfSessionFace(sessionId);
           const tasks = [];
 
-          // 1) Fire `/canvas-stop` immediately (runs concurrently even while a turn is active).
-          if (face && typeof face.command === 'function') {
-            tasks.push(Promise.resolve().then(() => face.command('/canvas-stop')).catch(() => {}));
-          }
+          // 1) Ask the Host to stop this session's canvas immediately (runs concurrently even while a turn is active).
+          tasks.push(Promise.resolve().then(() => wfPostCanvasAction('stop', { sessionId })).catch(() => {}));
 
           // 2) Interrupt every running child subagent via `remote.subagents.interruptByUser(childId)`.
           const remoteSub = resolveRemoteSubagents();
@@ -7834,18 +7839,12 @@ window.__ModuleLoader__.load({
         stoppingNodesRef.current[nid] = true;
         setStoppingNodeIds((prev) => ({ ...prev, [nid]: true }));
         try {
-          const face = sessionFace(sessionId);
           let sent = false;
-          // 1) Fire `/canvas-stop <nodeId>` first so the backend aborts only this node's
-          //    controller (preventing fallback/transient retries) without touching siblings.
-          if (face && typeof face.command === 'function') {
-            try {
-              const res = await face.command('/canvas-stop ' + nid);
-              if (res && res.ok !== false && (!res.value || res.value.matched !== false)) {
-                sent = true;
-              }
-            } catch (_e) { /* fall through to direct child interrupt */ }
-          }
+          // 1) Ask the Host to stop only this node first, without touching siblings.
+          try {
+            const res = await wfPostCanvasAction('stop', { sessionId, nodeId: nid });
+            if (res && res.ok === true) sent = true;
+          } catch (_e) { /* fall through to direct child interrupt */ }
           // 2) Best-effort direct child interrupt for THIS node's live child only.
           const cid = runsById[nid] && runsById[nid].childId ? String(runsById[nid].childId) : '';
           if (cid) {
@@ -7896,7 +7895,7 @@ window.__ModuleLoader__.load({
       liveRef.current = { enabled, dirty, pushPlan, runStatus: runStatusForSync };
 
       useEffect(() => {
-        const face = sessionFace(sessionId);
+        const face = wfSessionFace(sessionId);
         if (!face || typeof face.subscribe !== 'function' || typeof face.getSnapshot !== 'function') return undefined;
         let wasRunning = false;
         try { wasRunning = Boolean(face.getSnapshot().running); } catch (_e) { wasRunning = false; }
@@ -8016,7 +8015,7 @@ window.__ModuleLoader__.load({
         staleChildIds.current = new Set();
         stoppedChildByNodeRef.current = {};
         const sessions = hostCtx && hostCtx.sessions;
-        const face = sessionFace(sessionId);
+        const face = wfSessionFace(sessionId);
         if (!sessions || !sessionId || !face || typeof face.subscribe !== 'function') return undefined;
         let alive = true;
         let timer = null;

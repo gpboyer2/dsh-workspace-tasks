@@ -5,12 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply, orderNodes, upstreamOf, downstreamLabels, parsePayload, clipUpstreamOutput, briefFor, normalizeMaxIterations, extractJsonObjects, parseStrictJsonObject, parseStrictConditionJson, parseConditionDecision, clipSafeSlice, withoutEntry, analyzeCanvasWarnings, normalizeCanvas, applyPatch, reconcilePausedLeadState, inspectPlan, syncPresetsCatalog, handleCanvasPreset, sessionIdFromContext, buildActiveCanvasContext, isPermissionFailure, isTransientFailure, safeSessionFileBase, writeFileAtomic, pruneMapLRU, touchMapLRU, cleanupStaleCanvasFiles, buildRunSummarySnapshot, abortSessionRun, loopMemberIds, validateLoopEdges, executePlan } from '../index.js';
 import { publishRunState } from '../lib/store.js';
+import { CANVAS_STOP_PATH, CANVAS_SYNC_PATH, createCanvasActions } from '../lib/actions.js';
+import { callCanvasRoute, canvasRoutesMock } from './helpers.mjs';
 
 test('systemPrompt.context injects active canvas per session and stays silent for disabled/other sessions', async () => {
-  let syncHandler = null;
   let contextProvider = null;
+  const { routes, connection } = canvasRoutesMock();
+  const injected = [];
   const mockCtx = {
     inject(services, cb) {
+      injected.push(...services);
       if (services.includes('systemPrompt')) {
         cb({
           systemPrompt: {
@@ -19,11 +23,9 @@ test('systemPrompt.context injects active canvas per session and stays silent fo
           effect(fn) { fn(); },
         });
       }
-      if (services.includes('commands')) {
+      if (services.includes('connection')) {
         cb({
-          commands: {
-            register(cmd) { if (cmd.name === 'canvas-sync') syncHandler = cmd.handler; },
-          },
+          connection,
           effect(fn) { fn(); },
         });
       }
@@ -31,9 +33,11 @@ test('systemPrompt.context injects active canvas per session and stays silent fo
   };
   apply(mockCtx);
   assert.ok(contextProvider && typeof contextProvider.text === 'function', 'registers systemPrompt.context');
-  assert.ok(syncHandler, 'registers canvas-sync command');
+  assert.ok(routes.has(CANVAS_SYNC_PATH) && routes.has(CANVAS_STOP_PATH), 'registers the internal canvas routes');
+  assert.equal(injected.includes('commands'), false, 'does not register slash commands');
 
   const sid = 's-ctx-test';
+  const sync = (payload) => callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload });
   const plan = {
     task: '',
     nodes: [
@@ -49,11 +53,11 @@ test('systemPrompt.context injects active canvas per session and stays silent fo
   };
 
   // Disabled canvas -> empty string
-  syncHandler({ agent: { id: sid }, rawInput: encodeURIComponent(JSON.stringify({ enabled: false, plan })) });
+  await sync({ enabled: false, plan });
   assert.equal(contextProvider.text({ agent: { id: sid } }), '');
 
   // Enabled canvas -> injected ONLY for this session, empty for unrelated/subagent sessions
-  syncHandler({ agent: { id: sid }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan })) });
+  await sync({ enabled: true, plan });
   const activeText = contextProvider.text({ agent: { id: sid } });
   assert.ok(activeText.includes('[Workflow Canvas Active]'));
   assert.ok(activeText.includes('canvas_workflow'));
@@ -82,7 +86,7 @@ test('systemPrompt.context injects active canvas per session and stays silent fo
   assert.ok(pausedText.includes('Lead 拍板'));
 
   // Disable canvas -> clears context immediately
-  syncHandler({ agent: { id: sid }, rawInput: encodeURIComponent(JSON.stringify({ enabled: false, plan })) });
+  await sync({ enabled: false, plan });
   assert.equal(contextProvider.text({ agent: { id: sid } }), '');
 });
 
@@ -194,22 +198,30 @@ test('abortSessionRun & cancel:true cleanly end waitingLead pause (#13) and inst
     assert.equal(stoppedRunFile.status, 'halted');
     assert.equal(stoppedRunFile.waitingLead, null);
 
-    // Part C: `/canvas-stop` command is registered by apply(ctx) and succeeds
-    const commands = new Map();
+    // Part C: apply(ctx) registers the internal stop route and no slash commands
+    const routes = canvasRoutesMock();
+    const commandNames = [];
     const mockCtx = {
       inject(deps, fn) {
+        if (deps.includes('connection')) {
+          fn({
+            effect(cb) { cb(); },
+            connection: routes.connection,
+          });
+        }
         if (deps.includes('commands')) {
           fn({
             effect(cb) { cb(); },
-            commands: { register(cmd) { commands.set(cmd.name, cmd); } },
+            commands: { register(cmd) { commandNames.push(cmd.name); return () => {}; } },
           });
         }
       },
     };
     apply(mockCtx);
-    assert.ok(commands.has('canvas-stop'), 'registers /canvas-stop command');
-    const cmdRes = commands.get('canvas-stop').handler({ agent: { id: sidPause } });
-    assert.equal(cmdRes.kind, 'success');
+    assert.deepEqual(commandNames, [], 'no slash commands are registered');
+    assert.ok(routes.routes.has(CANVAS_STOP_PATH), 'registers the internal canvas stop route');
+    const stopRouteRes = await callCanvasRoute(routes.routes, CANVAS_STOP_PATH, { sessionId: sidPause });
+    assert.equal(stopRouteRes.data.ok, true);
 
     // Part D: Parent AbortSignal (DSH native chat Stop) interrupts live children AND suppresses fallbackModel retry
     const sidNative = 's-native-stop-' + Date.now();
@@ -257,13 +269,13 @@ test('abortSessionRun & cancel:true cleanly end waitingLead pause (#13) and inst
 
 test('agent strong context, canvas_inspect render, and Lead render reflect loops, refs, and cancel', async () => {
   const tools = new Map();
-  const commands = new Map();
+  const { routes, connection } = canvasRoutesMock();
   const mockCtx = {
     inject(deps, fn) {
       const fakeScope = {
         effect(cb) { cb(); },
-        commands: { register(c) { commands.set(c.name, c); } },
         tools: { register(t) { tools.set(t.name, t); } },
+        connection,
         subagents: {
           startActivation(spec) {
             const id = spec.label.split('#')[1];
@@ -276,7 +288,7 @@ test('agent strong context, canvas_inspect render, and Lead render reflect loops
         },
         sessions: { get: () => null },
       };
-      if (deps.includes('commands') || deps.includes('tools')) fn(fakeScope);
+      fn(fakeScope);
     },
   };
   apply(mockCtx);
@@ -299,10 +311,7 @@ test('agent strong context, canvas_inspect render, and Lead render reflect loops
       { from: 'mid', to: 'final', type: 'prompt' },
     ],
   };
-  commands.get('canvas-sync').handler({
-    agent: { id: sid },
-    rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan })),
-  });
+  await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload: { enabled: true, plan } });
 
   // 1) Active systemPrompt strong context reflects loops + global refs + edit guidance
   const activeCtx = buildActiveCanvasContext(sid);
@@ -366,10 +375,7 @@ test('agent strong context, canvas_inspect render, and Lead render reflect loops
   });
   assert.equal(patchedCond.plan.nodes.find((n) => n.id === 'c3').preset, 'minimal');
   const sidCondOnly = 's-cond-minimal-' + Date.now();
-  commands.get('canvas-sync').handler({
-    agent: { id: sidCondOnly },
-    rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: patchedCond.plan })),
-  });
+  await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sidCondOnly, payload: { enabled: true, plan: patchedCond.plan } });
   assert.ok(!buildActiveCanvasContext(sidCondOnly).includes('可写/命令型'), 'read-only condition nodes must not trigger standard permission warning');
 });
 
@@ -667,7 +673,7 @@ test('clear input validation and actionable errors across parsePayload, normaliz
   assert.ok(unknownTarget.error && unknownTarget.error.includes('typo_node') && unknownTarget.error.includes('n1(分析)'), 'lists unknown and valid nodes');
 });
 
-test('late startActivation abort interrupts child immediately, agent.status === running cancels root, and /canvas-sync preserves paused Lead', async () => {
+test('late startActivation abort interrupts child immediately, agent.status === running cancels root, and canvas sync preserves paused Lead', async () => {
   // 1) Abort while startActivation is still pending: once it resolves, immediately interrupt the late child
   let resolveStart;
   const interrupted = [];
@@ -707,15 +713,15 @@ test('late startActivation abort interrupts child immediately, agent.status === 
   assert.equal(resAbort.status, 'halted');
   assert.ok(interrupted.includes('kid-late-1'), 'late-resolving child is interrupted immediately on abort');
 
-  // 2) /canvas-sync with identical enabled plan preserves paused waitingLead (e.g. remount auto-sync)
-  const commands = new Map();
+  // 2) Internal sync with identical enabled plan preserves paused waitingLead (e.g. remount auto-sync)
   const tools = new Map();
+  const { routes, connection } = canvasRoutesMock();
   const fakeCtx = {
     inject(names, fn) {
       const scope = {
         effect: (cb) => cb(),
-        commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
         tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
+        connection,
         subagents: {
           startActivation() {
             return Promise.resolve({
@@ -732,7 +738,7 @@ test('late startActivation abort interrupts child immediately, agent.status === 
   };
   apply(fakeCtx);
   const sidSync = 's-sync-keep-' + Date.now();
-  const syncPayload = encodeURIComponent(JSON.stringify({
+  const syncPayload = {
     enabled: true,
     plan: {
       task: '保留拍板',
@@ -747,15 +753,16 @@ test('late startActivation abort interrupts child immediately, agent.status === 
         { from: 'l1', to: 'b', type: 'prompt' },
       ],
     },
-  }));
-  const syncCmd = commands.get('canvas-sync');
+  };
   const wfTool = tools.get('canvas_workflow');
-  assert.equal(syncCmd.handler({ agent: { id: sidSync }, rawInput: syncPayload }).kind, 'success');
+  const firstSync = await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sidSync, payload: syncPayload });
+  assert.equal(firstSync.data.ok, true);
   const paused = await wfTool.execute({}, { agent: { id: sidSync }, signal: new AbortController().signal });
   assert.equal(paused.status, 'need-lead');
   // Re-sync identical enabled plan -> waitingLead must stay intact!
-  assert.equal(syncCmd.handler({ agent: { id: sidSync }, rawInput: syncPayload }).kind, 'success');
-  assert.equal(inspectPlan(sidSync).paused, true, 'identical enabled /canvas-sync preserves paused waitingLead');
+  const secondSync = await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sidSync, payload: syncPayload });
+  assert.equal(secondSync.data.ok, true);
+  assert.equal(inspectPlan(sidSync).paused, true, 'identical enabled sync preserves paused waitingLead');
   // Halted render surfaces completed results & failed nodes
   const renderedHalted = wfTool.output.render({}, {
     status: 'halted',
@@ -822,16 +829,16 @@ test('input validation & classifier hardening: null/blank defaults, self-loop, e
   assert.ok(badItemFrom.error && badItemFrom.error.includes('非字符串或空白项'));
 });
 
-test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies presets & built-in templates, toggles enabled in place, and guards paused runs', async () => {
+test('canvas_preset (#14): syncs user presets via the internal route, lists/applies presets & built-in templates, toggles enabled in place, and guards paused runs', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-canvas-preset-'));
   try {
-    const commands = new Map();
     const tools = new Map();
+    const { routes, connection } = canvasRoutesMock();
     const fakeCtx = {
       inject(_names, fn) {
         const scope = {
           effect: (cb) => cb(),
-          commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
+          connection,
           tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
           sessions: { get: () => ({ header: { cwd: dir } }) },
           subagents: {
@@ -848,14 +855,13 @@ test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies pr
       },
     };
     apply(fakeCtx);
-    const syncCmd = commands.get('canvas-sync');
     const presetTool = tools.get('canvas_preset');
     const wfTool = tools.get('canvas_workflow');
     assert.ok(presetTool, 'canvas_preset tool is registered');
 
     const sid = 's-preset-' + Date.now();
-    // 1) Sync canvas + user presets catalog via /canvas-sync
-    const syncPayload = encodeURIComponent(JSON.stringify({
+    // 1) Sync canvas + user presets catalog via the internal route
+    const syncPayload = {
       enabled: true,
       presetName: '代码审查流',
       plan: {
@@ -888,8 +894,9 @@ test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies pr
           ],
         },
       },
-    }));
-    assert.equal(syncCmd.handler({ agent: { id: sid }, rawInput: syncPayload }).kind, 'success');
+    };
+    const syncRes = await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload: syncPayload });
+    assert.equal(syncRes.data.ok, true);
 
     // Active context includes active preset name and mismatch guidance
     const ctxText = buildActiveCanvasContext(sid);
@@ -947,7 +954,7 @@ test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies pr
     assert.equal(builtinPublished.canvas.direction, undefined, 'built-in template omits direction so user lr/tb preference is respected');
 
     // 7) Guard: refuses switching preset or disabling while paused at an intermediate Lead gate
-    const syncPaused = encodeURIComponent(JSON.stringify({
+    const syncPaused = {
       enabled: true,
       plan: {
         task: '暂停保护测试',
@@ -962,8 +969,8 @@ test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies pr
           { from: 'l1', to: 'b', type: 'prompt' },
         ],
       },
-    }));
-    syncCmd.handler({ agent: { id: sid }, rawInput: syncPaused });
+    };
+    await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload: syncPaused });
     const paused = await wfTool.execute({}, { agent: { id: sid }, signal: new AbortController().signal });
     assert.equal(paused.status, 'need-lead');
     assert.ok(handleCanvasPreset(null, sid, { action: 'apply', name: 'tpl-swe' }).error.includes('待拍板'));
@@ -974,16 +981,16 @@ test('canvas_preset (#14): syncs user presets via /canvas-sync, lists/applies pr
   }
 });
 
-test('AI comment round-trip (#15 V2): /canvas-sync, canvas_inspect, canvas_generate & canvas_patch with semantic nodeIds and minimal context', async () => {
+test('AI comment round-trip (#15 V2): internal sync route, canvas_inspect, canvas_generate & canvas_patch with semantic nodeIds and minimal context', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-canvas-comments-'));
   try {
-    const commands = new Map();
     const tools = new Map();
+    const { routes, connection } = canvasRoutesMock();
     const fakeCtx = {
       inject(_names, fn) {
         const scope = {
           effect: (cb) => cb(),
-          commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
+          connection,
           tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
           sessions: { get: () => ({ header: { cwd: dir } }) },
           subagents: {},
@@ -992,14 +999,13 @@ test('AI comment round-trip (#15 V2): /canvas-sync, canvas_inspect, canvas_gener
       },
     };
     apply(fakeCtx);
-    const syncCmd = commands.get('canvas-sync');
     const inspectTool = tools.get('canvas_inspect');
     const genTool = tools.get('canvas_generate');
     const patchTool = tools.get('canvas_patch');
     const sid = 's-cm-v2-' + Date.now();
 
-    // 1) Client syncs canvas with a comment box via /canvas-sync
-    const syncPayload = encodeURIComponent(JSON.stringify({
+    // 1) Client syncs canvas with a comment box via the internal route
+    const syncPayload = {
       enabled: true,
       plan: {
         task: '注释感知测试',
@@ -1015,8 +1021,9 @@ test('AI comment round-trip (#15 V2): /canvas-sync, canvas_inspect, canvas_gener
       comments: [
         { id: 'cm-user', title: '调研段', body: '只读不改文件', color: 'blue', nodeIds: ['scan'] },
       ],
-    }));
-    assert.equal(syncCmd.handler({ agent: { id: sid }, rawInput: syncPayload }).kind, 'success');
+    };
+    const syncRes = await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload: syncPayload });
+    assert.equal(syncRes.data.ok, true);
 
     // Active context stays ultra-compact (just "注释 ×1", never dumping comment bodies)
     const activeCtx = buildActiveCanvasContext(sid);
@@ -1111,13 +1118,13 @@ test('AI comment round-trip (#15 V2): /canvas-sync, canvas_inspect, canvas_gener
 test('editing the canvas during terminal-Lead delivery preserves the pending marker', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-canvas-delivery-edit-'));
   try {
-    const commands = new Map();
     const tools = new Map();
+    const { routes, connection } = canvasRoutesMock();
     const fakeCtx = {
       inject(_names, fn) {
         fn({
           effect: (cb) => cb(),
-          commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
+          connection,
           tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
           sessions: { get: () => ({ header: { cwd: dir } }) },
           subagents: {},
@@ -1126,7 +1133,7 @@ test('editing the canvas during terminal-Lead delivery preserves the pending mar
     };
     apply(fakeCtx);
     const sid = 's-delivery-edit-' + Date.now();
-    const syncPayload = encodeURIComponent(JSON.stringify({
+    const syncPayload = {
       enabled: true,
       plan: {
         task: 'delivery edit',
@@ -1139,8 +1146,9 @@ test('editing the canvas during terminal-Lead delivery preserves the pending mar
           { from: 'a', to: 'l', type: 'prompt' },
         ],
       },
-    }));
-    assert.equal(commands.get('canvas-sync').handler({ agent: { id: sid }, rawInput: syncPayload }).kind, 'success');
+    };
+    const syncRes = await callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId: sid, payload: syncPayload });
+    assert.equal(syncRes.data.ok, true);
 
     const scope = { sessions: { get: () => ({ header: { cwd: dir } }) } };
     publishRunState(scope, sid, {
@@ -1177,17 +1185,17 @@ test('editing the canvas during terminal-Lead delivery preserves the pending mar
   }
 });
 
-test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve completed upstream and apply new downstream on resume, while invalidating unsafe edits', async () => {
+test('paused-Lead hot-edit: downstream sync & canvas_patch preserve completed upstream and apply new downstream on resume, while invalidating unsafe edits', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-canvas-hotedit-'));
   try {
-    const commands = new Map();
     const tools = new Map();
     const spawned = [];
+    const { routes, connection } = canvasRoutesMock();
     const fakeCtx = {
       inject(_names, fn) {
         const scope = {
           effect: (cb) => cb(),
-          commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
+          connection,
           tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
           sessions: { get: () => ({ header: { cwd: dir } }) },
           subagents: {
@@ -1216,11 +1224,11 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
     };
     apply(fakeCtx);
 
-    const syncCmd = commands.get('canvas-sync');
+    const sync = (sessionId, payload) => callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId, payload });
     const patchTool = tools.get('canvas_patch');
     const wfTool = tools.get('canvas_workflow');
 
-    // --- Case 1: /canvas-sync downstream edit + add new downstream node while paused at Lead ---
+    // --- Case 1: internal sync downstream edit + add new downstream node while paused at Lead ---
     const sid1 = 's-hot-sync-' + Date.now();
     const plan1 = {
       task: '实现限流模块',
@@ -1235,7 +1243,7 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
         { from: 'l1', to: 'b', type: 'prompt' },
       ],
     };
-    syncCmd.handler({ agent: { id: sid1 }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, presetName: 'P1', plan: plan1 })) });
+    await sync(sid1, { enabled: true, presetName: 'P1', plan: plan1 });
     const paused1 = await wfTool.execute({}, { agent: { id: sid1 }, signal: new AbortController().signal });
     assert.equal(paused1.status, 'need-lead');
     assert.deepEqual(spawned.map((s) => s.id), ['a']);
@@ -1256,10 +1264,10 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
         { from: 'b', to: 'c', type: 'prompt' },
       ],
     };
-    const syncRes = syncCmd.handler({ agent: { id: sid1 }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, presetName: 'P1', plan: plan1Hot })) });
-    assert.equal(syncRes.kind, 'success');
-    assert.ok(syncRes.text.includes('paused lead preserved'));
-    assert.equal(inspectPlan(sid1).paused, true, 'downstream /canvas-sync preserves paused Lead state');
+    const syncRes = await sync(sid1, { enabled: true, presetName: 'P1', plan: plan1Hot });
+    assert.equal(syncRes.data.ok, true);
+    assert.ok(syncRes.data.text.includes('paused lead preserved'));
+    assert.equal(inspectPlan(sid1).paused, true, 'downstream sync preserves paused Lead state');
     const runFile1 = JSON.parse(readFileSync(join(dir, '.dsh', 'canvas', safeSessionFileBase(sid1) + '.run.json'), 'utf8'));
     assert.equal(runFile1.status, 'need-lead');
     assert.equal(runFile1.waitingLead.label, '拍板 v2', '.run.json refreshes updated waitingLead label');
@@ -1277,7 +1285,7 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
     // --- Case 2: canvas_patch downstream edit during Lead pause ---
     spawned.length = 0;
     const sid2 = 's-hot-patch-' + Date.now();
-    syncCmd.handler({ agent: { id: sid2 }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: plan1 })) });
+    await sync(sid2, { enabled: true, plan: plan1 });
     const paused2 = await wfTool.execute({}, { agent: { id: sid2 }, signal: new AbortController().signal });
     assert.equal(paused2.status, 'need-lead');
 
@@ -1300,7 +1308,7 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
     // --- Case 3: Safety invalidations (must clear paused state!) ---
     const pauseFresh = async (tag) => {
       const s = 's-hot-inv-' + tag + '-' + Date.now();
-      syncCmd.handler({ agent: { id: s }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, presetName: 'P1', plan: plan1 })) });
+      await sync(s, { enabled: true, presetName: 'P1', plan: plan1 });
       const p = await wfTool.execute({}, { agent: { id: s }, signal: new AbortController().signal });
       assert.equal(p.status, 'need-lead');
       return s;
@@ -1331,7 +1339,7 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
 
     // 3e) Switching presetName invalidates paused Lead
     const sid3e = await pauseFresh('preset');
-    syncCmd.handler({ agent: { id: sid3e }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, presetName: 'P2', plan: plan1 })) });
+    await sync(sid3e, { enabled: true, presetName: 'P2', plan: plan1 });
     assert.equal(inspectPlan(sid3e).paused, false, 'switching presetName resets paused run');
 
     // --- Case 4: Upstream condition branch + hot-edit keeps unchosen branch pruned ---
@@ -1352,7 +1360,7 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
         { from: 'c1', to: 'no1', type: 'prompt', branch: 'false' },
       ],
     };
-    syncCmd.handler({ agent: { id: sid4 }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: condPlan })) });
+    await sync(sid4, { enabled: true, plan: condPlan });
     const paused4 = await wfTool.execute({}, { agent: { id: sid4 }, signal: new AbortController().signal });
     assert.equal(paused4.status, 'need-lead');
     assert.deepEqual(spawned.map((s) => s.id), ['c1']);
@@ -1381,12 +1389,12 @@ test('paused-Lead hot-edit: downstream /canvas-sync & canvas_patch preserve comp
 test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, parallel Lead priority, failed condition edge block, Cordis strict scope, refs/structured/loop edge cases', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-canvas-audit-reg-'));
   try {
-    const commands = new Map();
     const tools = new Map();
     const spawned = [];
     let failCond = false;
+    const { routes, connection: connectionSvc } = canvasRoutesMock();
 
-    // Strict Cordis-like ctx: root `.get('sessions')` works, while `['commands']` child scope throws on direct `.sessions` access!
+    // Strict Cordis-like ctx: root `.get('sessions')` works, while the connection child scope throws on direct `.sessions` access!
     const sessionsSvc = { get: () => ({ header: { cwd: dir } }) };
     const subagentsSvc = {
       startActivation(spec) {
@@ -1422,6 +1430,7 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
       get(name) {
         if (name === 'sessions') return sessionsSvc;
         if (name === 'subagents') return subagentsSvc;
+        if (name === 'connection') return connectionSvc;
         return undefined;
       },
       inject(names, fn) {
@@ -1431,21 +1440,23 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
             if (names.includes(name)) {
               if (name === 'sessions') return sessionsSvc;
               if (name === 'subagents') return subagentsSvc;
+              if (name === 'connection') return connectionSvc;
             }
             return undefined;
           },
-          commands: { register: (c) => { commands.set(c.name, c); return () => {}; } },
+          connection: connectionSvc,
           tools: { register: (t) => { tools.set(t.name, t); return () => {}; } },
         };
         if (names.includes('sessions')) scope.sessions = sessionsSvc;
         else Object.defineProperty(scope, 'sessions', { get() { throw new Error('uncommitted service: sessions'); } });
         if (names.includes('subagents')) scope.subagents = subagentsSvc;
+        if (names.includes('connection')) scope.connection = connectionSvc;
         fn(scope);
       },
     };
     apply(strictCtx);
 
-    const syncCmd = commands.get('canvas-sync');
+    const sync = (sessionId, payload) => callCanvasRoute(routes, CANVAS_SYNC_PATH, { sessionId, payload });
     const patchTool = tools.get('canvas_patch');
     const wfTool = tools.get('canvas_workflow');
 
@@ -1469,21 +1480,21 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
         { from: 'l1', to: 'd1', type: 'prompt' },
       ],
     };
-    syncCmd.handler({ agent: { id: sidD }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: diamondPlan })) });
+    await sync(sidD, { enabled: true, plan: diamondPlan });
     const pD = await wfTool.execute({}, { agent: { id: sidD }, signal: new AbortController().signal });
     assert.equal(pD.status, 'need-lead');
     assert.deepEqual(spawned.map((s) => s.id), ['c1', 'ok1']);
 
-    // Edit downstream d1 via /canvas-sync on strict Cordis scope -> must preserve AND write .run.json via ctx.get('sessions')!
+    // Edit downstream d1 via the internal route on strict Cordis scope -> must preserve AND write .run.json via ctx.get('sessions')!
     const diamondHot = {
       ...diamondPlan,
       nodes: diamondPlan.nodes.map((n) => (n.id === 'd1' ? { ...n, role: '改后下游' } : (n.id === 'l1' ? { ...n, label: '汇聚拍板 v2' } : n))),
     };
-    const syncD = syncCmd.handler({ agent: { id: sidD }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: diamondHot })) });
-    assert.ok(syncD.text.includes('paused lead preserved'), 'pruned diamond sibling no1 -> l1 does not falsely invalidate paused Lead');
+    const syncD = await sync(sidD, { enabled: true, plan: diamondHot });
+    assert.ok(syncD.data.text.includes('paused lead preserved'), 'pruned diamond sibling no1 -> l1 does not falsely invalidate paused Lead');
     const runDocD = JSON.parse(readFileSync(join(dir, '.dsh', 'canvas', safeSessionFileBase(sidD) + '.run.json'), 'utf8'));
     assert.equal(runDocD.status, 'need-lead');
-    assert.equal(runDocD.waitingLead.label, '汇聚拍板 v2', 'strict Cordis commands scope resolves sessions via root ctx.get');
+    assert.equal(runDocD.waitingLead.label, '汇聚拍板 v2', 'strict Cordis route scope resolves sessions via root ctx.get');
 
     // Also verify canvas_patch emits preserveRunStatus: true on downstream edit
     const patchD = patchTool.execute({ nodes: [{ id: 'd1', role: '再次热改下游' }] }, { agent: { id: sidD } });
@@ -1511,7 +1522,7 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
         { from: 'l1', to: 'b', type: 'prompt' },
       ],
     };
-    syncCmd.handler({ agent: { id: sidP }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: basePar })) });
+    await sync(sidP, { enabled: true, plan: basePar });
     assert.equal((await wfTool.execute({}, { agent: { id: sidP }, signal: new AbortController().signal })).status, 'need-lead');
     const patchP = patchTool.execute({
       nodes: [{ id: 'l0', kind: 'lead', label: 'L0', role: '新增并行拍板' }],
@@ -1541,7 +1552,7 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
         { from: 'l1', to: 'b', type: 'prompt' },
       ],
     };
-    syncCmd.handler({ agent: { id: sidInv }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: refPlan })) });
+    await sync(sidInv, { enabled: true, plan: refPlan });
     assert.equal((await wfTool.execute({}, { agent: { id: sidInv }, signal: new AbortController().signal })).status, 'need-lead');
     const badRefPatch = patchTool.execute({ refs: ['spec-v2.md'] }, { agent: { id: sidInv } });
     assert.equal(badRefPatch.resetPausedLead, true, 'global refs change resets paused Lead and flags resetPausedLead');
@@ -1568,7 +1579,7 @@ test('pre-release audit regressions: diamond-into-Lead, stale leadResult guard, 
         { from: 'l1', to: 'end1', type: 'prompt' },
       ],
     };
-    syncCmd.handler({ agent: { id: sidF }, rawInput: encodeURIComponent(JSON.stringify({ enabled: true, plan: failPlan })) });
+    await sync(sidF, { enabled: true, plan: failPlan });
     const pF = await wfTool.execute({}, { agent: { id: sidF }, signal: new AbortController().signal });
     assert.equal(pF.status, 'need-lead');
     spawned.length = 0;

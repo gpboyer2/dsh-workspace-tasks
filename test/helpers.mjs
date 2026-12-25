@@ -85,3 +85,29 @@ export async function withTempDir(prefix, fn) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** Capture the internal canvas routes registered by the Host apply(). */
+export function canvasRoutesMock() {
+  const routes = new Map();
+  const connection = {
+    fetch: {
+      register(route) {
+        routes.set(route.path, route);
+        return async () => { routes.delete(route.path); };
+      },
+    },
+  };
+  return { routes, connection };
+}
+
+/** Call one captured canvas route as the browser would. */
+export async function callCanvasRoute(routes, path, body) {
+  const route = routes.get(path);
+  assert.ok(route, 'registered canvas route: ' + path);
+  const res = await route.fetch(new Request('http://localhost' + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+  return { status: res.status, data: await res.json() };
+}

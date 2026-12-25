@@ -1,4 +1,4 @@
-    // === SECTION: prefs-storage — cut/fx/parallel prefs, shortcuts, zoom math, presets, doc storage, sessionFace ===
+    // === SECTION: prefs-storage — cut/fx/parallel prefs, shortcuts, zoom math, presets, doc storage ===
     function loadCutMode() {
       try {
         return window.localStorage.getItem(STORAGE_PREFIX + 'cut') !== 'off';
@@ -391,15 +391,3 @@
         }
       }
     }
-
-    function sessionFace(sessionId) {
-      try {
-        const sessions = hostCtx && hostCtx.sessions;
-        if (!sessions || typeof sessions.binding !== 'function' || !sessionId) return undefined;
-        const binding = sessions.binding(sessionId);
-        return binding && binding.session;
-      } catch (_e) {
-        return undefined;
-      }
-    }
-

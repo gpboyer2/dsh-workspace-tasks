@@ -688,3 +688,33 @@
       }
       return '';
     }
+
+    /** Live session interface for one session id; undefined while unavailable. */
+    function wfSessionFace(sessionId) {
+      try {
+        const sessions = wfGetSessionsSvc();
+        if (!sessions || typeof sessions.binding !== 'function' || !sessionId) return undefined;
+        const binding = sessions.binding(sessionId);
+        return binding && binding.session;
+      } catch (_e) {
+        return undefined;
+      }
+    }
+
+    /** POST to an internal workflow-canvas route and normalize the JSON result. */
+    function wfPostCanvasAction(action, body) {
+      try {
+        const url = new URL('api/workflow-canvas/' + action, document.baseURI).href;
+        return fetch(url, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }).then((res) => res.json().then(
+          (data) => (res.ok && data && data.ok === true ? data : { ok: false, text: data && data.text ? String(data.text) : '' }),
+          () => ({ ok: false, text: '' }),
+        )).catch(() => ({ ok: false, text: '' }));
+      } catch (_e) {
+        return Promise.resolve({ ok: false, text: '' });
+      }
+    }
